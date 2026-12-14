@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">
+  <defs>
+    <radialGradient id="mlCardSky" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#1e2d6b"/>
+      <stop offset="65%" stop-color="#0d1538"/>
+      <stop offset="100%" stop-color="#06091c"/>
+    </radialGradient>
+    <radialGradient id="mlCardMoon" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="50%" stop-color="#bae6fd"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="80" cy="80" r="72" fill="url(#mlCardSky)" stroke="#93c5fd" stroke-width="2"/>
+  <circle cx="106" cy="52" r="24" fill="url(#mlCardMoon)"/>
+  <circle cx="106" cy="52" r="14" fill="#e0f2fe"/>
+  <!-- Mini Santa Silhouette -->
+  <path d="M88 52H104M92 49L100 48L108 46" stroke="#090e26" stroke-width="2" stroke-linecap="round"/>
+  <!-- Frosted Ice-Blue Tree -->
+  <path d="M56 42L32 114H80L56 42Z" fill="#bae6fd"/>
+  <path d="M56 34L38 84H74L56 34Z" fill="#e0f2fe"/>
+  <path d="M56 26L58 32L64 34L58 36L56 42L54 36L48 34L54 32L56 26Z" fill="#ffffff"/>
+  <!-- Snow Ground -->
+  <path d="M16 114C46 104 114 104 144 114C134 138 108 152 80 152C52 152 26 138 16 114Z" fill="#93c5fd" opacity="0.45"/>
+</svg>

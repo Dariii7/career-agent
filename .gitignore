@@ -1,0 +1,19 @@
+﻿# Dependencies & Virtual Environments
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Environment & Local Secrets
+.env
+.env.local
+.env*.local
+
+# Next.js & Build Artifacts
+frontend/.next/
+frontend/out/
+.next/
+dist/
+build/
+*.bak

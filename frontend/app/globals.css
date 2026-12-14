@@ -1,0 +1,1744 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+
+/* === ZEHRA STUDIO THEME SYSTEM === */
+:root,
+[data-theme='light'] {
+  --zs-bg: #fdf7fb;
+  --zs-bg-accent: radial-gradient(circle at 12% 8%, rgba(244, 114, 182, 0.14), transparent 36%),
+                  radial-gradient(circle at 88% 12%, rgba(167, 139, 250, 0.16), transparent 38%),
+                  radial-gradient(circle at 50% 95%, rgba(251, 191, 36, 0.10), transparent 40%);
+  --zs-surface: rgba(255, 255, 255, 0.92);
+  --zs-surface-soft: #faf2f7;
+  --zs-sidebar: rgba(255, 255, 255, 0.88);
+  --zs-border: rgba(236, 72, 153, 0.16);
+  --zs-text-primary: #1f1633;
+  --zs-text-secondary: #5c4d73;
+  --zs-text-muted: #8b7ba3;
+  --zs-input-bg: #ffffff;
+  --zs-shadow: 0 10px 30px -12px rgba(131, 24, 67, 0.12);
+}
+
+[data-theme='dark'] {
+  --zs-bg: #0e0b16;
+  --zs-bg-accent: radial-gradient(circle at 15% 10%, rgba(236, 72, 153, 0.18), transparent 38%),
+                  radial-gradient(circle at 85% 15%, rgba(124, 58, 237, 0.22), transparent 40%),
+                  radial-gradient(circle at 50% 92%, rgba(245, 158, 11, 0.08), transparent 42%);
+  --zs-surface: #171224;
+  --zs-surface-soft: #211a33;
+  --zs-sidebar: #130f1f;
+  --zs-border: rgba(244, 114, 182, 0.22);
+  --zs-text-primary: #f8f4ff;
+  --zs-text-secondary: #cbbde2;
+  --zs-text-muted: #9685b3;
+  --zs-input-bg: #1e182e;
+  --zs-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.65);
+}
+
+body {
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: var(--zs-bg);
+  background-image: var(--zs-bg-accent);
+  background-attachment: fixed;
+  color: var(--zs-text-primary);
+  transition: background-color 0.28s ease, color 0.28s ease;
+}
+
+.font-zehra-display {
+  font-family: var(--font-display), Georgia, serif;
+  letter-spacing: -0.02em;
+}
+
+.font-zehra-mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+/* Smooth aesthetic elevation on cards & buttons */
+.rounded-2xl {
+  box-shadow: var(--zs-shadow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.25s ease;
+}
+
+/* Light Mode Surface Polish */
+[data-theme='light'] .bg-slate-50 {
+  background-color: #fdf7fb !important;
+}
+[data-theme='light'] aside,
+[data-theme='light'] .bg-white {
+  background-color: var(--zs-surface) !important;
+  backdrop-filter: blur(12px);
+}
+[data-theme='light'] .border-slate-200,
+[data-theme='light'] .border-slate-200\/90 {
+  border-color: var(--zs-border) !important;
+}
+
+/* Complete Dark Mode Theme Mapping across all screens & dropdowns */
+[data-theme='dark'] .bg-slate-50,
+[data-theme='dark'] .bg-slate-50\/70,
+[data-theme='dark'] .bg-slate-50\/90,
+[data-theme='dark'] .bg-slate-100 {
+  background-color: var(--zs-surface-soft) !important;
+}
+[data-theme='dark'] aside {
+  background-color: var(--zs-sidebar) !important;
+  border-color: var(--zs-border) !important;
+}
+[data-theme='dark'] .bg-white,
+[data-theme='dark'] .bg-white\/95 {
+  background-color: var(--zs-surface) !important;
+}
+[data-theme='dark'] .border-slate-100,
+[data-theme='dark'] .border-slate-200,
+[data-theme='dark'] .border-slate-200\/90,
+[data-theme='dark'] .border-slate-300,
+[data-theme='dark'] .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--zs-border) !important;
+}
+[data-theme='dark'] .text-slate-900,
+[data-theme='dark'] .text-slate-800 {
+  color: var(--zs-text-primary) !important;
+}
+[data-theme='dark'] .text-slate-700,
+[data-theme='dark'] .text-slate-600 {
+  color: var(--zs-text-secondary) !important;
+}
+[data-theme='dark'] .text-slate-500,
+[data-theme='dark'] .text-slate-400 {
+  color: var(--zs-text-muted) !important;
+}
+[data-theme='dark'] input,
+[data-theme='dark'] textarea,
+[data-theme='dark'] select {
+  background-color: var(--zs-input-bg) !important;
+  color: var(--zs-text-primary) !important;
+  border-color: var(--zs-border) !important;
+}
+[data-theme='dark'] input::placeholder,
+[data-theme='dark'] textarea::placeholder {
+  color: var(--zs-text-muted) !important;
+}
+[data-theme='dark'] .hover\:bg-slate-100:hover,
+[data-theme='dark'] .hover\:bg-slate-50:hover {
+  background-color: #292040 !important;
+}
+[data-theme='dark'] .hover\:bg-indigo-50:hover,
+[data-theme='dark'] .hover\:bg-indigo-50\/70:hover {
+  background-color: rgba(236, 72, 153, 0.16) !important;
+}
+[data-theme='dark'] .bg-indigo-50,
+[data-theme='dark'] .bg-indigo-50\/50,
+[data-theme='dark'] .bg-indigo-50\/70,
+[data-theme='dark'] .bg-indigo-50\/80 {
+  background-color: rgba(139, 92, 246, 0.18) !important;
+}
+[data-theme='dark'] .text-indigo-700,
+[data-theme='dark'] .text-indigo-800,
+[data-theme='dark'] .text-indigo-900 {
+  color: #f5d0fe !important;
+}
+
+/* Custom Sleek Scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(219, 39, 119, 0.32);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(219, 39, 119, 0.58);
+}
+
+
+/* === ZEHRA STUDIO UNIFORM CONTROL SIZING === */
+.zs-main-workspace input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(.zs-compact-input),
+.zs-main-workspace select:not(.zs-compact-select) {
+  height: 44px !important;
+  min-height: 44px !important;
+  box-sizing: border-box !important;
+  font-size: 0.875rem !important;
+  line-height: 1.25rem !important;
+  border-radius: 0.75rem !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.zs-main-workspace select:not(.zs-compact-select) {
+  padding-left: 0.875rem !important;
+  padding-right: 2.25rem !important;
+}
+
+.zs-main-workspace .zs-dropdown-shell {
+  height: 44px !important;
+  min-height: 44px !important;
+  box-sizing: border-box !important;
+  border-radius: 0.75rem !important;
+}
+
+.zs-main-workspace .zs-dropdown-shell input {
+  height: 100% !important;
+  min-height: 100% !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.zs-main-workspace .zs-compact-input {
+  height: 34px !important;
+  min-height: 34px !important;
+  font-size: 0.75rem !important;
+  border-radius: 0.5rem !important;
+}
+
+
+/* === ZEHRA STUDIO CARET & CURSOR POLISH === */
+*,
+*::before,
+*::after {
+  caret-color: transparent !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="file"]):not([type="range"]),
+textarea,
+[contenteditable="true"] {
+  caret-color: #db2777 !important;
+  cursor: text !important;
+  user-select: text !important;
+}
+
+[data-theme='dark'] input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="file"]):not([type="range"]),
+[data-theme='dark'] textarea,
+[data-theme='dark'] [contenteditable="true"] {
+  caret-color: #f472b6 !important;
+}
+
+button,
+[role="button"],
+a,
+select,
+label,
+aside,
+nav,
+h1,
+h2,
+h3,
+h4 {
+  user-select: none;
+}
+
+button,
+[role="button"],
+a,
+select {
+  cursor: pointer;
+}
+
+p,
+span,
+div,
+li {
+  cursor: default;
+}
+
+/* Seamless inner input inside custom dropdown shells in Dark Mode */
+[data-theme='dark'] .zs-main-workspace .zs-dropdown-shell input {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Crisp Dark Mode contrast for frosted header pills & sidebar count badges */
+[data-theme='dark'] .bg-white\/80,
+[data-theme='dark'] .bg-white\/85 {
+  background-color: #261c3d !important;
+  color: #f8f4ff !important;
+  border-color: rgba(244, 114, 182, 0.32) !important;
+}
+
+[data-theme='dark'] aside span.rounded-full,
+[data-theme='dark'] .bg-indigo-100,
+[data-theme='dark'] .bg-slate-100 {
+  background-color: #2b2045 !important;
+  color: #f5d0fe !important;
+}
+
+
+/* === ZEHRA STUDIO LOW-GLARE EYE-COMFORT OVERRIDE === */
+
+/* 1. Soft, Warm Low-Glare Light Theme (Replaces Stark White Glare) */
+[data-theme='light'] {
+  --zs-bg: #efe6ee !important;
+  --zs-surface: #faf5f9 !important;
+  --zs-surface-soft: #e7dce6 !important;
+  --zs-sidebar: #f5edf4 !important;
+  --zs-border: rgba(157, 23, 77, 0.16) !important;
+  --zs-text-primary: #241934 !important;
+  --zs-text-secondary: #534469 !important;
+  --zs-text-muted: #7c6c94 !important;
+  --zs-input-bg: #fdf9fc !important;
+}
+
+[data-theme='light'] body,
+[data-theme='light'] .bg-slate-50,
+[data-theme='light'] .bg-gray-50 {
+  background-color: #efe6ee !important;
+}
+
+[data-theme='light'] .bg-white,
+[data-theme='light'] .bg-white\/95,
+[data-theme='light'] .bg-white\/90 {
+  background-color: #faf5f9 !important;
+}
+
+[data-theme='light'] .bg-slate-100,
+[data-theme='light'] .bg-slate-200,
+[data-theme='light'] .bg-slate-200\/70,
+[data-theme='light'] .bg-slate-200\/80,
+[data-theme='light'] .bg-gray-100,
+[data-theme='light'] .bg-gray-200 {
+  background-color: #e6dce5 !important;
+}
+
+/* 2. Deep Low-Glare Dark Theme (Eliminates All Bright Gray Kanban Columns & Pills) */
+[data-theme='dark'] {
+  --zs-bg: #0c0914 !important;
+  --zs-surface: #151122 !important;
+  --zs-surface-soft: #1d172e !important;
+  --zs-sidebar: #110d1c !important;
+  --zs-border: rgba(244, 114, 182, 0.20) !important;
+  --zs-text-primary: #ede7f6 !important;
+  --zs-text-secondary: #bfb2d6 !important;
+  --zs-text-muted: #8c7ca8 !important;
+  --zs-input-bg: #1a1429 !important;
+}
+
+[data-theme='dark'] body,
+[data-theme='dark'] .bg-slate-50,
+[data-theme='dark'] .bg-gray-50,
+[data-theme='dark'] .bg-zinc-50,
+[data-theme='dark'] .bg-neutral-50 {
+  background-color: #0c0914 !important;
+}
+
+[data-theme='dark'] .bg-slate-100,
+[data-theme='dark'] .bg-slate-100\/70,
+[data-theme='dark'] .bg-slate-100\/80,
+[data-theme='dark'] .bg-slate-200,
+[data-theme='dark'] .bg-slate-200\/60,
+[data-theme='dark'] .bg-slate-200\/70,
+[data-theme='dark'] .bg-slate-200\/80,
+[data-theme='dark'] .bg-gray-100,
+[data-theme='dark'] .bg-gray-200,
+[data-theme='dark'] .bg-zinc-100,
+[data-theme='dark'] .bg-zinc-200,
+[data-theme='dark'] .bg-neutral-100,
+[data-theme='dark'] .bg-neutral-200 {
+  background-color: #191428 !important;
+  border-color: rgba(244, 114, 182, 0.18) !important;
+}
+
+[data-theme='dark'] .bg-white,
+[data-theme='dark'] .bg-white\/95,
+[data-theme='dark'] .bg-white\/90 {
+  background-color: #151122 !important;
+}
+
+/* Soften bright pastel badges & buttons inside Dark Mode cards */
+[data-theme='dark'] .bg-amber-50,
+[data-theme='dark'] .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+  color: #fcd34d !important;
+}
+
+[data-theme='dark'] .bg-sky-50,
+[data-theme='dark'] .bg-sky-100,
+[data-theme='dark'] .bg-blue-50,
+[data-theme='dark'] .bg-blue-100 {
+  background-color: rgba(56, 189, 248, 0.16) !important;
+  color: #bae6fd !important;
+}
+
+[data-theme='dark'] .bg-emerald-50,
+[data-theme='dark'] .bg-emerald-100,
+[data-theme='dark'] .bg-green-50,
+[data-theme='dark'] .bg-green-100 {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+  color: #a7f3d0 !important;
+}
+
+[data-theme='dark'] .bg-pink-50,
+[data-theme='dark'] .bg-pink-50\/70,
+[data-theme='dark'] .bg-pink-100,
+[data-theme='dark'] .bg-purple-50,
+[data-theme='dark'] .bg-purple-100 {
+  background-color: rgba(236, 72, 153, 0.16) !important;
+  color: #fbcfe8 !important;
+}
+
+
+/* === ZEHRA STUDIO GLOBAL SELECTION GUARD === */
+html,
+body,
+.zs-main-workspace {
+  caret-color: transparent !important;
+}
+
+.zs-main-workspace h1,
+.zs-main-workspace h2,
+.zs-main-workspace h3,
+.zs-main-workspace h4,
+.zs-main-workspace p,
+.zs-main-workspace span,
+.zs-main-workspace label,
+.zs-main-workspace button,
+.zs-main-workspace a,
+.zs-main-workspace li,
+.zs-main-workspace div {
+  caret-color: transparent !important;
+}
+
+.zs-main-workspace input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="file"]):not([type="range"]),
+.zs-main-workspace textarea,
+.zs-main-workspace [contenteditable="true"] {
+  caret-color: #f472b6 !important;
+  cursor: text !important;
+  user-select: text !important;
+}
+
+[data-theme='light'] .zs-main-workspace input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="file"]):not([type="range"]),
+[data-theme='light'] .zs-main-workspace textarea,
+[data-theme='light'] .zs-main-workspace [contenteditable="true"] {
+  caret-color: #db2777 !important;
+}
+
+
+/* === ZEHRA STUDIO EDITORIAL & ATELIER FLOURISHES === */
+.zs-editorial-divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(236, 72, 153, 0.38) 30%,
+    rgba(245, 158, 11, 0.38) 70%,
+    transparent 100%
+  );
+}
+
+.zs-rose-gold-ring {
+  box-shadow: 0 0 0 1px rgba(236, 72, 153, 0.28), 0 10px 28px -10px rgba(190, 24, 93, 0.25);
+}
+
+.zs-atelier-ribbon {
+  position: relative;
+  overflow: hidden;
+}
+
+.zs-atelier-ribbon::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: linear-gradient(180deg, #ec4899 0%, #a855f7 55%, #f59e0b 100%);
+}
+
+@keyframes zsFloatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+.zs-float-slow {
+  animation: zsFloatSlow 5s ease-in-out infinite;
+}
+
+/* === ZEHRA STUDIO EDITORIAL CALENDAR CELLS === */
+.zs-cal-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+}
+
+.zs-cal-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #f472b6 0%, #c084fc 45%, #f59e0b 80%, #34d399 100%);
+}
+
+[data-theme='light'] .zs-cal-cell {
+  background-color: rgba(255, 252, 254, 0.88);
+  border-color: rgba(236, 72, 153, 0.14);
+}
+
+[data-theme='light'] .zs-cal-cell:hover {
+  background-color: #fdf2f8;
+  border-color: rgba(236, 72, 153, 0.38);
+  transform: translateY(-1px);
+}
+
+[data-theme='dark'] .zs-cal-cell {
+  background-color: #191428;
+  border-color: rgba(244, 114, 182, 0.16);
+}
+
+[data-theme='dark'] .zs-cal-cell:hover {
+  background-color: #241c3b;
+  border-color: rgba(244, 114, 182, 0.42);
+  transform: translateY(-1px);
+}
+
+/* === ZEHRA STUDIO SOFT PASTEL & SEASONAL THEME STORE === */
+:root {
+  --zs-accent: #7a6aa8;
+  --zs-accent-2: #b56582;
+  --zs-accent-soft: rgba(122, 106, 168, 0.12);
+  --zs-accent-border: rgba(122, 106, 168, 0.24);
+  --zs-btn-grad: linear-gradient(125deg, #8b74b8 0%, #6d82bd 100%);
+  --zs-btn-text: #ffffff;
+}
+
+/* Harmonize legacy utility classes with active luxury palette */
+[data-theme='light'] .bg-pink-50,
+[data-theme='light'] .bg-pink-50\/70,
+[data-theme='light'] .bg-pink-50\/80 {
+  background-color: var(--zs-accent-soft) !important;
+}
+[data-theme='light'] .bg-pink-100 {
+  background-color: rgba(122, 106, 168, 0.18) !important;
+}
+[data-theme='light'] .border-pink-200,
+[data-theme='light'] .border-pink-200\/70,
+[data-theme='light'] .border-pink-200\/80,
+[data-theme='light'] .border-pink-300,
+[data-theme='light'] .border-pink-400 {
+  border-color: var(--zs-accent-border) !important;
+}
+[data-theme='light'] .text-pink-500,
+[data-theme='light'] .text-pink-600,
+[data-theme='light'] .text-pink-700,
+[data-theme='light'] .text-pink-800,
+[data-theme='light'] .text-pink-900 {
+  color: var(--zs-accent) !important;
+}
+
+[data-theme='dark'] .border-pink-200,
+[data-theme='dark'] .border-pink-200\/70,
+[data-theme='dark'] .border-pink-200\/80,
+[data-theme='dark'] .border-pink-300,
+[data-theme='dark'] .border-pink-400 {
+  border-color: var(--zs-accent-border) !important;
+}
+[data-theme='dark'] .text-pink-500,
+[data-theme='dark'] .text-pink-600,
+[data-theme='dark'] .text-pink-700,
+[data-theme='dark'] .text-pink-800 {
+  color: var(--zs-accent-2) !important;
+}
+
+/* 1. DECEMBER FROST & SILVER (Current Season — Zero Green, Crisp Periwinkle & Dusty Rose) */
+[data-studio-theme='winter'][data-theme='light'] {
+  --zs-bg: #eef2f8 !important;
+  --zs-surface: #f9fbfe !important;
+  --zs-surface-soft: #e4eaf3 !important;
+  --zs-sidebar: #f3f6fb !important;
+  --zs-border: rgba(103, 125, 168, 0.22) !important;
+  --zs-accent: #5672a8 !important;
+  --zs-accent-2: #b36682 !important;
+  --zs-accent-soft: rgba(103, 125, 168, 0.12) !important;
+  --zs-accent-border: rgba(103, 125, 168, 0.25) !important;
+  --zs-btn-grad: linear-gradient(125deg, #647fb5 0%, #8b74b8 55%, #b86c88 100%) !important;
+}
+[data-studio-theme='winter'][data-theme='dark'] {
+  --zs-bg: #0c101a !important;
+  --zs-surface: #141a29 !important;
+  --zs-surface-soft: #1c2438 !important;
+  --zs-sidebar: #0f1421 !important;
+  --zs-border: rgba(148, 172, 219, 0.20) !important;
+  --zs-accent: #9bb4e8 !important;
+  --zs-accent-2: #e29ab5 !important;
+  --zs-btn-grad: linear-gradient(125deg, #476299 0%, #6d589c 55%, #99526e 100%) !important;
+}
+
+/* 2. SPIDER-VERSE NOIR & CRIMSON (Zehra's Signature Spider-Man Edition) */
+[data-studio-theme='spiderman'][data-theme='light'] {
+  --zs-bg: #eef1f7 !important;
+  --zs-surface: #fafbfe !important;
+  --zs-surface-soft: #e3e8f2 !important;
+  --zs-sidebar: #f2f5fb !important;
+  --zs-border: rgba(65, 95, 158, 0.22) !important;
+  --zs-accent: #b8425c !important;
+  --zs-accent-2: #3d5f9e !important;
+  --zs-accent-soft: rgba(184, 66, 92, 0.10) !important;
+  --zs-accent-border: rgba(65, 95, 158, 0.25) !important;
+  --zs-btn-grad: linear-gradient(125deg, #bd4862 0%, #4466a6 100%) !important;
+}
+[data-studio-theme='spiderman'][data-theme='dark'] {
+  --zs-bg: #0a0e19 !important;
+  --zs-surface: #121829 !important;
+  --zs-surface-soft: #1a2238 !important;
+  --zs-sidebar: #0d1220 !important;
+  --zs-border: rgba(110, 148, 224, 0.22) !important;
+  --zs-accent: #e8748d !important;
+  --zs-accent-2: #7da3eb !important;
+  --zs-btn-grad: linear-gradient(125deg, #a3364f 0%, #345491 100%) !important;
+}
+
+/* 3. VELVET ROSE & CASHMERE (Editorial Rose-Mauve & Plum) */
+[data-studio-theme='velvet'][data-theme='light'] {
+  --zs-bg: #f4eef3 !important;
+  --zs-surface: #fcf9fb !important;
+  --zs-surface-soft: #eae0e8 !important;
+  --zs-sidebar: #f7f1f6 !important;
+  --zs-border: rgba(163, 110, 140, 0.22) !important;
+  --zs-accent: #a65c7a !important;
+  --zs-accent-2: #7b6aa6 !important;
+  --zs-accent-soft: rgba(166, 92, 122, 0.11) !important;
+  --zs-accent-border: rgba(166, 92, 122, 0.25) !important;
+  --zs-btn-grad: linear-gradient(125deg, #b36886 0%, #8370ad 100%) !important;
+}
+[data-studio-theme='velvet'][data-theme='dark'] {
+  --zs-bg: #130d14 !important;
+  --zs-surface: #1c141e !important;
+  --zs-surface-soft: #261b29 !important;
+  --zs-sidebar: #161018 !important;
+  --zs-border: rgba(212, 148, 178, 0.20) !important;
+  --zs-accent: #df9ab6 !important;
+  --zs-accent-2: #bba8e3 !important;
+  --zs-btn-grad: linear-gradient(125deg, #914d69 0%, #65538f 100%) !important;
+}
+
+/* 4. FRENCH LAVENDER & MIST (Calm Violet-Slate) */
+[data-studio-theme='lavender'][data-theme='light'] {
+  --zs-bg: #f1eff7 !important;
+  --zs-surface: #faf9fd !important;
+  --zs-surface-soft: #e6e2f0 !important;
+  --zs-sidebar: #f5f3fa !important;
+  --zs-border: rgba(130, 116, 173, 0.22) !important;
+  --zs-accent: #7868a8 !important;
+  --zs-accent-2: #6482b0 !important;
+  --zs-accent-soft: rgba(120, 104, 168, 0.12) !important;
+  --zs-accent-border: rgba(120, 104, 168, 0.25) !important;
+  --zs-btn-grad: linear-gradient(125deg, #8676b8 0%, #6d8ab8 100%) !important;
+}
+[data-studio-theme='lavender'][data-theme='dark'] {
+  --zs-bg: #0f0d17 !important;
+  --zs-surface: #171424 !important;
+  --zs-surface-soft: #201c30 !important;
+  --zs-sidebar: #12101c !important;
+  --zs-border: rgba(169, 154, 219, 0.20) !important;
+  --zs-accent: #beb0eb !important;
+  --zs-accent-2: #9db8e3 !important;
+  --zs-btn-grad: linear-gradient(125deg, #685899 0%, #4e6b99 100%) !important;
+}
+
+/* 5. WARM CASHMERE & ROSEWOOD (Golden Hour Champagne) */
+[data-studio-theme='cashmere'][data-theme='light'] {
+  --zs-bg: #f5f0eb !important;
+  --zs-surface: #fcfaf7 !important;
+  --zs-surface-soft: #ebe3db !important;
+  --zs-sidebar: #f8f4ef !important;
+  --zs-border: rgba(166, 128, 106, 0.22) !important;
+  --zs-accent: #9e6e58 !important;
+  --zs-accent-2: #8c6b8e !important;
+  --zs-accent-soft: rgba(158, 110, 88, 0.11) !important;
+  --zs-accent-border: rgba(158, 110, 88, 0.25) !important;
+  --zs-btn-grad: linear-gradient(125deg, #ab7963 0%, #947296 100%) !important;
+}
+[data-studio-theme='cashmere'][data-theme='dark'] {
+  --zs-bg: #14100d !important;
+  --zs-surface: #1f1915 !important;
+  --zs-surface-soft: #2b231d !important;
+  --zs-sidebar: #181310 !important;
+  --zs-border: rgba(214, 174, 152, 0.20) !important;
+  --zs-accent: #d9ae98 !important;
+  --zs-accent-2: #c9a7cc !important;
+  --zs-btn-grad: linear-gradient(125deg, #8a5e4a 0%, #735675 100%) !important;
+}
+
+/* Apply active studio surface & button gradients cleanly */
+[data-studio-theme] body,
+[data-studio-theme] .bg-slate-50,
+[data-studio-theme] .bg-gray-50 {
+  background-color: var(--zs-bg) !important;
+}
+[data-studio-theme] .bg-white,
+[data-studio-theme] .bg-white\/95,
+[data-studio-theme] .bg-white\/90 {
+  background-color: var(--zs-surface) !important;
+}
+[data-studio-theme] aside {
+  background-color: var(--zs-sidebar) !important;
+}
+[data-studio-theme] .zs-pastel-btn {
+  background: var(--zs-btn-grad) !important;
+  color: var(--zs-btn-text) !important;
+  border: none !important;
+}
+
+/* Whisper-faint ambient winter frost motes (zero click interference) */
+@keyframes zsFrostDrift {
+  0% {
+    transform: translate3d(0, -6vh, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.42;
+  }
+  82% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(18px, 104vh, 0);
+    opacity: 0;
+  }
+}
+
+.zs-snowflake {
+  position: fixed;
+  top: -4vh;
+  pointer-events: none;
+  user-select: none;
+  z-index: 25;
+  animation-name: zsFrostDrift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+
+/* === ZEHRA STUDIO SPIDER-MAN & WINTER ANIMATIONS === */
+@keyframes zsSnowFallSway {
+  0% {
+    transform: translate3d(0px, -6vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate3d(24px, 50vh, 0) rotate(180deg);
+    opacity: 0.85;
+  }
+  88% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(-16px, 105vh, 0) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes zsSleighFlyAcross {
+  0% {
+    transform: translate3d(-280px, 6px, 0) rotate(-2deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.96;
+  }
+  50% {
+    transform: translate3d(42vw, -6px, 0) rotate(1.5deg);
+    opacity: 0.98;
+  }
+  92% {
+    opacity: 0.96;
+  }
+  100% {
+    transform: translate3d(calc(100vw + 40px), 4px, 0) rotate(-1deg);
+    opacity: 0;
+  }
+}
+
+@keyframes zsSpiderPendulum {
+  0%, 100% {
+    transform: rotate(-7deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(7deg) translateY(5px);
+  }
+}
+
+.zs-visible-snowflake {
+  position: fixed;
+  top: -5vh;
+  pointer-events: none;
+  user-select: none;
+  z-index: 45;
+  animation-name: zsSnowFallSway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.zs-sleigh-runner {
+  position: fixed;
+  top: 12px;
+  left: 0;
+  width: 240px;
+  height: 78px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 45;
+  animation: zsSleighFlyAcross 22s linear infinite;
+}
+
+.zs-spider-swing {
+  transform-origin: 50% 0%;
+  animation: zsSpiderPendulum 4.2s ease-in-out infinite;
+}
+
+/* Crisp readability & Spider-Verse / Winter button harmony */
+[data-studio-theme='spiderman'][data-theme='dark'] .bg-white,
+[data-studio-theme='spiderman'][data-theme='dark'] .bg-white\/95 {
+  background-color: #13192b !important;
+  border-color: rgba(125, 163, 235, 0.24) !important;
+}
+[data-studio-theme='spiderman'][data-theme='dark'] .bg-emerald-600,
+[data-studio-theme='spiderman'][data-theme='dark'] .bg-green-600 {
+  background-color: #35589c !important;
+}
+[data-studio-theme='winter'][data-theme='dark'] .bg-emerald-600,
+[data-studio-theme='winter'][data-theme='dark'] .bg-green-600 {
+  background-color: #3f6ea6 !important;
+}
+
+
+/* === ZEHRA STUDIO QUIET LUXURY & EDITORIAL TYPOGRAPHY === */
+body,
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-sans), 'Montserrat', ui-sans-serif, system-ui, sans-serif !important;
+  letter-spacing: 0.005em;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-zehra-display {
+  font-family: var(--font-display), 'Cormorant Garamond', Georgia, serif !important;
+  letter-spacing: -0.01em !important;
+}
+
+h1 {
+  font-weight: 700 !important;
+}
+
+h2,
+h3 {
+  font-weight: 600 !important;
+}
+
+.font-zehra-mono {
+  font-family: var(--font-mono), 'IBM Plex Mono', ui-monospace, monospace !important;
+}
+
+/* 1. ATELIER IVORY & ONYX (Quiet Luxury • Solid Matte — Zero Gradients) */
+[data-studio-theme='couture_ivory'][data-theme='light'] {
+  --zs-bg: #f6f3ee !important;
+  --zs-surface: #ffffff !important;
+  --zs-surface-soft: #ede8df !important;
+  --zs-sidebar: #f0ece4 !important;
+  --zs-border: #dfd8cc !important;
+  --zs-text-primary: #1f1c1a !important;
+  --zs-text-secondary: #544e48 !important;
+  --zs-text-muted: #827970 !important;
+  --zs-input-bg: #fcfbf9 !important;
+  --zs-accent: #8c6d46 !important;
+  --zs-accent-2: #262220 !important;
+  --zs-accent-soft: #f2ede4 !important;
+  --zs-accent-border: #d8cebe !important;
+  --zs-solid-btn: #231f1e !important;
+  --zs-solid-btn-hover: #383230 !important;
+  --zs-solid-btn-text: #faf8f5 !important;
+  --zs-btn-grad: #231f1e !important;
+  --zs-shadow: 0 4px 20px -8px rgba(31, 28, 26, 0.07) !important;
+}
+[data-studio-theme='couture_ivory'][data-theme='dark'] {
+  --zs-bg: #111010 !important;
+  --zs-surface: #191817 !important;
+  --zs-surface-soft: #232120 !important;
+  --zs-sidebar: #141312 !important;
+  --zs-border: #2e2b29 !important;
+  --zs-text-primary: #f4f1ea !important;
+  --zs-text-secondary: #c7c0b4 !important;
+  --zs-text-muted: #8f887d !important;
+  --zs-input-bg: #1e1c1b !important;
+  --zs-accent: #cfa976 !important;
+  --zs-accent-2: #e6dfd3 !important;
+  --zs-accent-soft: #24211e !important;
+  --zs-accent-border: #3b3632 !important;
+  --zs-solid-btn: #cfa976 !important;
+  --zs-solid-btn-hover: #deb987 !important;
+  --zs-solid-btn-text: #141210 !important;
+  --zs-btn-grad: #cfa976 !important;
+  --zs-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* 2. CHAMPAGNE & ROSEWOOD EDITORIAL (Solid Matte) */
+[data-studio-theme='champagne_silk'][data-theme='light'] {
+  --zs-bg: #f7f2ee !important;
+  --zs-surface: #fffdfb !important;
+  --zs-surface-soft: #eee5df !important;
+  --zs-sidebar: #f2ebe5 !important;
+  --zs-border: #e0d3ca !important;
+  --zs-text-primary: #261d1f !important;
+  --zs-text-secondary: #5c4b4f !important;
+  --zs-text-muted: #8a767b !important;
+  --zs-input-bg: #fdfaf8 !important;
+  --zs-accent: #7c4d58 !important;
+  --zs-accent-2: #9a7b4f !important;
+  --zs-accent-soft: #f3e9eb !important;
+  --zs-accent-border: #dcc7cc !important;
+  --zs-solid-btn: #7c4d58 !important;
+  --zs-solid-btn-hover: #693f49 !important;
+  --zs-solid-btn-text: #fff9fa !important;
+  --zs-btn-grad: #7c4d58 !important;
+  --zs-shadow: 0 4px 20px -8px rgba(66, 36, 44, 0.07) !important;
+}
+[data-studio-theme='champagne_silk'][data-theme='dark'] {
+  --zs-bg: #141011 !important;
+  --zs-surface: #1d1719 !important;
+  --zs-surface-soft: #282022 !important;
+  --zs-sidebar: #171214 !important;
+  --zs-border: #362b2e !important;
+  --zs-text-primary: #f6eff1 !important;
+  --zs-text-secondary: #cbbbc0 !important;
+  --zs-text-muted: #948287 !important;
+  --zs-input-bg: #221b1d !important;
+  --zs-accent: #d49aa7 !important;
+  --zs-accent-2: #d6b889 !important;
+  --zs-accent-soft: #292023 !important;
+  --zs-accent-border: #423337 !important;
+  --zs-solid-btn: #b87d8b !important;
+  --zs-solid-btn-hover: #c78b99 !important;
+  --zs-solid-btn-text: #171113 !important;
+  --zs-btn-grad: #b87d8b !important;
+}
+
+/* 3. ALABASTER & SAGE-SLATE (Architectural Minimalism • Solid Matte) */
+[data-studio-theme='botanical_linen'][data-theme='light'] {
+  --zs-bg: #f3f4f0 !important;
+  --zs-surface: #ffffff !important;
+  --zs-surface-soft: #e7eae3 !important;
+  --zs-sidebar: #ecefe9 !important;
+  --zs-border: #d6dcd1 !important;
+  --zs-text-primary: #1d2421 !important;
+  --zs-text-secondary: #495450 !important;
+  --zs-text-muted: #76827d !important;
+  --zs-input-bg: #fafbf9 !important;
+  --zs-accent: #3d524b !important;
+  --zs-accent-2: #8c7a62 !important;
+  --zs-accent-soft: #e9eeeb !important;
+  --zs-accent-border: #cad4ce !important;
+  --zs-solid-btn: #3d524b !important;
+  --zs-solid-btn-hover: #2f403a !important;
+  --zs-solid-btn-text: #f7faf8 !important;
+  --zs-btn-grad: #3d524b !important;
+  --zs-shadow: 0 4px 20px -8px rgba(29, 36, 33, 0.07) !important;
+}
+[data-studio-theme='botanical_linen'][data-theme='dark'] {
+  --zs-bg: #101413 !important;
+  --zs-surface: #171d1b !important;
+  --zs-surface-soft: #212926 !important;
+  --zs-sidebar: #131816 !important;
+  --zs-border: #2c3632 !important;
+  --zs-text-primary: #edf2ef !important;
+  --zs-text-secondary: #bcc7c2 !important;
+  --zs-text-muted: #84918c !important;
+  --zs-input-bg: #1c2320 !important;
+  --zs-accent: #9ab5ab !important;
+  --zs-accent-2: #cbb699 !important;
+  --zs-accent-soft: #1f2724 !important;
+  --zs-accent-border: #35423d !important;
+  --zs-solid-btn: #88a399 !important;
+  --zs-solid-btn-hover: #98b3a9 !important;
+  --zs-solid-btn-text: #101413 !important;
+  --zs-btn-grad: #88a399 !important;
+}
+
+/* SOLID MATTE FINISH OVERRIDE (REMOVES MULTI-STOP GRADIENTS ACROSS THE ENTIRE SITE) */
+[data-surface-finish='solid'] body {
+  background-image: none !important;
+}
+
+[data-surface-finish='solid'] .zs-pastel-btn,
+[data-surface-finish='solid'] .bg-gradient-to-r,
+[data-surface-finish='solid'] .bg-gradient-to-br {
+  background-image: none !important;
+  background-color: var(--zs-solid-btn, var(--zs-accent)) !important;
+  color: var(--zs-solid-btn-text, #ffffff) !important;
+  box-shadow: 0 2px 10px -3px rgba(0, 0, 0, 0.16) !important;
+  transition: background-color 0.2s ease, transform 0.18s ease !important;
+}
+
+[data-surface-finish='solid'] .zs-pastel-btn:hover {
+  background-color: var(--zs-solid-btn-hover, var(--zs-accent)) !important;
+}
+
+[data-surface-finish='solid'] .zs-cal-card::before {
+  background: var(--zs-accent) !important;
+  height: 3px !important;
+}
+
+[data-surface-finish='solid'] .zs-editorial-divider {
+  background: var(--zs-border) !important;
+}
+
+[data-surface-finish='solid'] .bg-clip-text {
+  background-image: none !important;
+  -webkit-text-fill-color: var(--zs-text-primary) !important;
+  color: var(--zs-text-primary) !important;
+}
+
+[data-surface-finish='solid'] .zs-crest-frame {
+  background-image: none !important;
+  background-color: var(--zs-surface) !important;
+  border: 1px solid var(--zs-accent) !important;
+}
+
+
+/* === ZEHRA STUDIO HIGH-CONTRAST VISIBILITY & READABILITY SYSTEM === */
+
+/* 1. Optical Typography Readability Boost for Cormorant Garamond + Montserrat */
+h1,
+.font-zehra-display.text-2xl,
+.font-zehra-display.text-3xl {
+  font-size: clamp(1.75rem, 2.3vw, 2.25rem) !important;
+  line-height: 1.2 !important;
+  font-weight: 700 !important;
+}
+
+h2 {
+  font-size: 1.45rem !important;
+  line-height: 1.28 !important;
+  font-weight: 700 !important;
+}
+
+h3 {
+  font-size: 1.22rem !important;
+  line-height: 1.32 !important;
+  font-weight: 600 !important;
+}
+
+aside button,
+label,
+select,
+input {
+  font-weight: 500;
+}
+
+/* 2. Complete High-Contrast Token Matrix Across All 8 Themes (Light & Dark) */
+[data-studio-theme='couture_ivory'][data-theme='light'],
+[data-theme='light'] {
+  --zs-bg: #f4f0e8 !important;
+  --zs-surface: #ffffff !important;
+  --zs-surface-soft: #ebe5da !important;
+  --zs-sidebar: #ede8de !important;
+  --zs-border: #cfc6b6 !important;
+  --zs-text-primary: #1a1715 !important;
+  --zs-text-secondary: #3d3833 !important;
+  --zs-text-muted: #5e574f !important;
+  --zs-input-bg: #ffffff !important;
+  --zs-accent: #785a36 !important;
+  --zs-accent-2: #231f1e !important;
+  --zs-accent-soft: #efe9de !important;
+  --zs-accent-border: #c9beab !important;
+  --zs-solid-btn: #231f1e !important;
+  --zs-solid-btn-hover: #3a3432 !important;
+  --zs-solid-btn-text: #ffffff !important;
+  --zs-btn-grad: linear-gradient(125deg, #2b2624 0%, #6e5332 100%) !important;
+}
+
+[data-studio-theme='couture_ivory'][data-theme='dark'],
+[data-theme='dark'] {
+  --zs-bg: #0f0e0e !important;
+  --zs-surface: #181716 !important;
+  --zs-surface-soft: #22201e !important;
+  --zs-sidebar: #131211 !important;
+  --zs-border: #383430 !important;
+  --zs-text-primary: #f7f4ed !important;
+  --zs-text-secondary: #d6cfc2 !important;
+  --zs-text-muted: #a69e90 !important;
+  --zs-input-bg: #1f1d1b !important;
+  --zs-accent: #e0b982 !important;
+  --zs-accent-2: #f0e9dc !important;
+  --zs-accent-soft: #26231f !important;
+  --zs-accent-border: #4a443d !important;
+  --zs-solid-btn: #cfa56b !important;
+  --zs-solid-btn-hover: #deb67d !important;
+  --zs-solid-btn-text: #141210 !important;
+  --zs-btn-grad: linear-gradient(125deg, #cfa56b 0%, #9e7a47 100%) !important;
+}
+
+[data-studio-theme='champagne_silk'][data-theme='light'] {
+  --zs-bg: #f5efeb !important;
+  --zs-surface: #ffffff !important;
+  --zs-surface-soft: #ece1da !important;
+  --zs-sidebar: #efe6e0 !important;
+  --zs-border: #d4c3b8 !important;
+  --zs-text-primary: #21181a !important;
+  --zs-text-secondary: #4a3b3e !important;
+  --zs-text-muted: #6b585c !important;
+  --zs-input-bg: #ffffff !important;
+  --zs-accent: #73424e !important;
+  --zs-accent-2: #87693e !important;
+  --zs-accent-soft: #f2e6e9 !important;
+  --zs-accent-border: #d1b7be !important;
+  --zs-solid-btn: #73424e !important;
+  --zs-solid-btn-hover: #5e343e !important;
+  --zs-solid-btn-text: #ffffff !important;
+  --zs-btn-grad: linear-gradient(125deg, #73424e 0%, #8c6c42 100%) !important;
+}
+
+[data-studio-theme='champagne_silk'][data-theme='dark'] {
+  --zs-bg: #120e0f !important;
+  --zs-surface: #1c1618 !important;
+  --zs-surface-soft: #261e21 !important;
+  --zs-sidebar: #151012 !important;
+  --zs-border: #3d3034 !important;
+  --zs-text-primary: #f8f0f2 !important;
+  --zs-text-secondary: #d9c7cc !important;
+  --zs-text-muted: #ab969c !important;
+  --zs-input-bg: #221b1d !important;
+  --zs-accent: #e3a6b4 !important;
+  --zs-accent-2: #e0c292 !important;
+  --zs-accent-soft: #2b2124 !important;
+  --zs-accent-border: #4d3b40 !important;
+  --zs-solid-btn: #d492a1 !important;
+  --zs-solid-btn-hover: #e0a2b0 !important;
+  --zs-solid-btn-text: #171012 !important;
+  --zs-btn-grad: linear-gradient(125deg, #b87383 0%, #9e7e4f 100%) !important;
+}
+
+[data-studio-theme='botanical_linen'][data-theme='light'] {
+  --zs-bg: #eff2ec !important;
+  --zs-surface: #ffffff !important;
+  --zs-surface-soft: #e3e8df !important;
+  --zs-sidebar: #e8ede4 !important;
+  --zs-border: #c5cfc3 !important;
+  --zs-text-primary: #18211d !important;
+  --zs-text-secondary: #3b4742 !important;
+  --zs-text-muted: #5a6962 !important;
+  --zs-input-bg: #ffffff !important;
+  --zs-accent: #334a42 !important;
+  --zs-accent-2: #78664e !important;
+  --zs-accent-soft: #e6ede9 !important;
+  --zs-accent-border: #bcc9c2 !important;
+  --zs-solid-btn: #334a42 !important;
+  --zs-solid-btn-hover: #263832 !important;
+  --zs-solid-btn-text: #ffffff !important;
+  --zs-btn-grad: linear-gradient(125deg, #334a42 0%, #6b5b45 100%) !important;
+}
+
+[data-studio-theme='botanical_linen'][data-theme='dark'] {
+  --zs-bg: #0e1211 !important;
+  --zs-surface: #161c1a !important;
+  --zs-surface-soft: #202825 !important;
+  --zs-sidebar: #111614 !important;
+  --zs-border: #323e3a !important;
+  --zs-text-primary: #f0f5f2 !important;
+  --zs-text-secondary: #c7d4ce !important;
+  --zs-text-muted: #95a69f !important;
+  --zs-input-bg: #1b2220 !important;
+  --zs-accent: #a5c4b8 !important;
+  --zs-accent-2: #d6c1a3 !important;
+  --zs-accent-soft: #202926 !important;
+  --zs-accent-border: #3b4a45 !important;
+  --zs-solid-btn: #95b5a8 !important;
+  --zs-solid-btn-hover: #a6c4b8 !important;
+  --zs-solid-btn-text: #0f1412 !important;
+  --zs-btn-grad: linear-gradient(125deg, #5d8073 0%, #8a775c 100%) !important;
+}
+
+[data-studio-theme='winter'][data-theme='light'] {
+  --zs-bg: #ebf0f7 !important;
+  --zs-surface: #ffffff !important;
+  --zs-surface-soft: #dfe7f2 !important;
+  --zs-sidebar: #e5ecf5 !important;
+  --zs-border: #bdcae0 !important;
+  --zs-text-primary: #141c2b !important;
+  --zs-text-secondary: #36435c !important;
+  --zs-text-muted: #546482 !important;
+  --zs-input-bg: #ffffff !important;
+  --zs-accent: #3d5a94 !important;
+  --zs-accent-2: #9e4b6a !important;
+  --zs-accent-soft: #e6edf7 !important;
+  --zs-accent-border: #b8c7e0 !important;
+  --zs-solid-btn: #3d5a94 !important;
+  --zs-solid-btn-hover: #2f4778 !important;
+  --zs-solid-btn-text: #ffffff !important;
+  --zs-btn-grad: linear-gradient(125deg, #4968a6 0%, #755ea6 55%, #a35271 100%) !important;
+}
+
+[data-studio-theme='winter'][data-theme='dark'] {
+  --zs-bg: #0b0f19 !important;
+  --zs-surface: #131929 !important;
+  --zs-surface-soft: #1b243b !important;
+  --zs-sidebar: #0e1320 !important;
+  --zs-border: #2e3b5c !important;
+  --zs-text-primary: #f2f5fc !important;
+  --zs-text-secondary: #c8d3eb !important;
+  --zs-text-muted: #96a5c7 !important;
+  --zs-input-bg: #182033 !important;
+  --zs-accent: #9bb8f2 !important;
+  --zs-accent-2: #eba2be !important;
+  --zs-accent-soft: #1d263d !important;
+  --zs-accent-border: #37476e !important;
+  --zs-solid-btn: #4968a6 !important;
+  --zs-solid-btn-hover: #5879ba !important;
+  --zs-solid-btn-text: #ffffff !important;
+  --zs-btn-grad: linear-gradient(125deg, #476299 0%, #6d589c 55%, #99526e 100%) !important;
+}
+
+[data-studio-theme='spiderman'][data-theme='light'] {
+  --zs-bg: #ecf0f7 !important;
+  --zs-surface: #ffffff !important;
+  --zs-surface-soft: #e0e6f2 !important;
+  --zs-sidebar: #e6ecf5 !important;
+  --zs-border: #bcc7de !important;
+  --zs-text-primary: #131826 !important;
+  --zs-text-secondary: #343f59 !important;
+  --zs-text-muted: #526080 !important;
+  --zs-input-bg: #ffffff !important;
+  --zs-accent: #b0304b !important;
+  --zs-accent-2: #2f5296 !important;
+  --zs-accent-soft: #fae8ec !important;
+  --zs-accent-border: #d9b4be !important;
+  --zs-solid-btn: #b0304b !important;
+  --zs-solid-btn-hover: #94243c !important;
+  --zs-solid-btn-text: #ffffff !important;
+  --zs-btn-grad: linear-gradient(125deg, #bd3a56 0%, #385ca3 100%) !important;
+}
+
+[data-studio-theme='spiderman'][data-theme='dark'] {
+  --zs-bg: #090d17 !important;
+  --zs-surface: #121829 !important;
+  --zs-surface-soft: #1a233b !important;
+  --zs-sidebar: #0c111f !important;
+  --zs-border: #2e3d63 !important;
+  --zs-text-primary: #f4f7fc !important;
+  --zs-text-secondary: #cad4eb !important;
+  --zs-text-muted: #98a7c9 !important;
+  --zs-input-bg: #171f36 !important;
+  --zs-accent: #f27993 !important;
+  --zs-accent-2: #82a9f5 !important;
+  --zs-accent-soft: #261a29 !important;
+  --zs-accent-border: #453559 !important;
+  --zs-solid-btn: #b83753 !important;
+  --zs-solid-btn-hover: #cc4361 !important;
+  --zs-solid-btn-text: #ffffff !important;
+  --zs-btn-grad: linear-gradient(125deg, #b83753 0%, #345491 100%) !important;
+}
+
+[data-studio-theme='velvet'][data-theme='light'],
+[data-studio-theme='lavender'][data-theme='light'],
+[data-studio-theme='cashmere'][data-theme='light'] {
+  --zs-text-primary: #1c1721 !important;
+  --zs-text-secondary: #433a4d !important;
+  --zs-text-muted: #655973 !important;
+  --zs-border: #cfc5d9 !important;
+  --zs-input-bg: #ffffff !important;
+  --zs-solid-btn: #6f4e7c !important;
+  --zs-solid-btn-hover: #5b3e66 !important;
+  --zs-solid-btn-text: #ffffff !important;
+}
+
+[data-studio-theme='velvet'][data-theme='dark'],
+[data-studio-theme='lavender'][data-theme='dark'],
+[data-studio-theme='cashmere'][data-theme='dark'] {
+  --zs-text-primary: #f5f1fa !important;
+  --zs-text-secondary: #cfc6db !important;
+  --zs-text-muted: #9f93b0 !important;
+  --zs-border: #3a3147 !important;
+  --zs-input-bg: #1f1a26 !important;
+  --zs-solid-btn: #7d588c !important;
+  --zs-solid-btn-hover: #9169a1 !important;
+  --zs-solid-btn-text: #ffffff !important;
+}
+
+/* 3. Universal Surface, Text, Input & Native Select Contrast Enforcement */
+.zs-main-workspace {
+  color: var(--zs-text-primary) !important;
+}
+
+.zs-main-workspace h1,
+.zs-main-workspace h2,
+.zs-main-workspace h3,
+.zs-main-workspace h4,
+.zs-main-workspace .text-slate-900,
+.zs-main-workspace .text-slate-800,
+.zs-main-workspace .text-gray-900,
+.zs-main-workspace .text-gray-800 {
+  color: var(--zs-text-primary) !important;
+}
+
+.zs-main-workspace p,
+.zs-main-workspace label,
+.zs-main-workspace .text-slate-700,
+.zs-main-workspace .text-slate-600,
+.zs-main-workspace .text-gray-700,
+.zs-main-workspace .text-gray-600 {
+  color: var(--zs-text-secondary) !important;
+}
+
+.zs-main-workspace .text-slate-500,
+.zs-main-workspace .text-slate-400,
+.zs-main-workspace .text-gray-500,
+.zs-main-workspace .text-gray-400 {
+  color: var(--zs-text-muted) !important;
+}
+
+.zs-main-workspace input,
+.zs-main-workspace textarea,
+.zs-main-workspace select {
+  background-color: var(--zs-input-bg) !important;
+  color: var(--zs-text-primary) !important;
+  border-color: var(--zs-border) !important;
+}
+
+.zs-main-workspace select option {
+  background-color: var(--zs-surface) !important;
+  color: var(--zs-text-primary) !important;
+}
+
+.zs-main-workspace input::placeholder,
+.zs-main-workspace textarea::placeholder {
+  color: var(--zs-text-muted) !important;
+  opacity: 0.85 !important;
+}
+
+/* 4. Safe Solid-Matte Rules: Apply --zs-solid-btn ONLY to Buttons/Links, NEVER to Layout Divs */
+[data-surface-finish='solid'] button.zs-pastel-btn,
+[data-surface-finish='solid'] a.zs-pastel-btn,
+[data-surface-finish='solid'] button.bg-gradient-to-r,
+[data-surface-finish='solid'] button.bg-gradient-to-br {
+  background-image: none !important;
+  background-color: var(--zs-solid-btn) !important;
+  color: var(--zs-solid-btn-text) !important;
+}
+
+[data-surface-finish='solid'] button.zs-pastel-btn:hover,
+[data-surface-finish='solid'] a.zs-pastel-btn:hover,
+[data-surface-finish='solid'] button.bg-gradient-to-r:hover,
+[data-surface-finish='solid'] button.bg-gradient-to-br:hover {
+  background-color: var(--zs-solid-btn-hover) !important;
+}
+
+[data-surface-finish='solid'] div.bg-gradient-to-r,
+[data-surface-finish='solid'] div.bg-gradient-to-br,
+[data-surface-finish='solid'] span.bg-gradient-to-r,
+[data-surface-finish='solid'] span.bg-gradient-to-br {
+  background-image: none !important;
+  background-color: var(--zs-accent-soft) !important;
+  color: var(--zs-accent) !important;
+  border: 1px solid var(--zs-accent-border) !important;
+}
+
+/* Keep solid-button text high-contrast even inside .zs-main-workspace */
+.zs-main-workspace button.zs-pastel-btn,
+.zs-main-workspace button.zs-pastel-btn span,
+.zs-main-workspace button.bg-gradient-to-r,
+.zs-main-workspace button.bg-gradient-to-r span {
+  color: var(--zs-solid-btn-text, #ffffff) !important;
+}
+
+/* 5. High-Contrast Status Pills & Badges Across Light & Dark Modes */
+[data-theme='light'] .bg-emerald-50,
+[data-theme='light'] .bg-green-50 {
+  background-color: #e6f4ee !important;
+  color: #165b3e !important;
+  border-color: #b4decb !important;
+}
+[data-theme='dark'] .bg-emerald-50,
+[data-theme='dark'] .bg-green-50 {
+  background-color: rgba(16, 185, 129, 0.20) !important;
+  color: #a7f3d0 !important;
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+
+[data-theme='light'] .bg-indigo-50,
+[data-theme='light'] .bg-indigo-50\/70,
+[data-theme='light'] .bg-indigo-50\/80,
+[data-theme='light'] .bg-purple-50 {
+  background-color: var(--zs-accent-soft) !important;
+  color: var(--zs-accent) !important;
+  border-color: var(--zs-accent-border) !important;
+}
+[data-theme='dark'] .bg-indigo-50,
+[data-theme='dark'] .bg-indigo-50\/70,
+[data-theme='dark'] .bg-indigo-50\/80,
+[data-theme='dark'] .bg-purple-50 {
+  background-color: var(--zs-accent-soft) !important;
+  color: var(--zs-accent) !important;
+  border-color: var(--zs-accent-border) !important;
+}
+
+[data-theme='light'] .bg-amber-50,
+[data-theme='light'] .bg-amber-100 {
+  background-color: #fbf0da !important;
+  color: #78480a !important;
+  border-color: #e6cfa1 !important;
+}
+[data-theme='dark'] .bg-amber-50,
+[data-theme='dark'] .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.22) !important;
+  color: #fde68a !important;
+  border-color: rgba(251, 191, 36, 0.38) !important;
+}
+
+
+/* === ZEHRA STUDIO EDITORIAL CHRISTMAS TREE BACKGROUND === */
+.zs-main-workspace {
+  position: relative;
+}
+
+.zs-main-workspace aside,
+.zs-main-workspace main,
+.zs-main-workspace header,
+.zs-main-workspace section {
+  position: relative;
+  z-index: 2;
+}
+
+.zs-xmas-tree-backdrop {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 0.25rem;
+  width: min(390px, 34vw);
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  transition: opacity 0.35s ease;
+}
+
+[data-theme='light'] .zs-xmas-tree-backdrop {
+  opacity: 0.48;
+}
+
+[data-theme='dark'] .zs-xmas-tree-backdrop {
+  opacity: 0.36;
+}
+
+/* Subtle frosted-glass translucency on cards so the background tree peeks through without hurting text contrast */
+[data-christmas-bg='on'][data-theme='light'] .zs-main-workspace .bg-white,
+[data-christmas-bg='on'][data-theme='light'] .zs-main-workspace .bg-white\/95,
+[data-christmas-bg='on'][data-theme='light'] .zs-main-workspace .bg-white\/90 {
+  background-color: rgba(255, 255, 255, 0.90) !important;
+  backdrop-filter: blur(6px);
+}
+
+[data-christmas-bg='on'][data-theme='dark'] .zs-main-workspace .bg-white,
+[data-christmas-bg='on'][data-theme='dark'] .zs-main-workspace .bg-white\/95,
+[data-christmas-bg='on'][data-theme='dark'] .zs-main-workspace .bg-white\/90 {
+  background-color: rgba(24, 23, 22, 0.88) !important;
+  backdrop-filter: blur(6px);
+}
+
+
+/* === ZEHRA STUDIO STAGNANT BOTTOM SNOW MOUNTAIN & REALISTIC SLEIGH === */
+.zs-sleigh-runner {
+  width: 340px !important;
+  height: 114px !important;
+  top: 12px !important;
+  animation: zsSleighFlyAcross 26s linear infinite !important;
+}
+
+.zs-snow-mountain-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100vw;
+  height: 155px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  transition: opacity 0.35s ease;
+}
+
+[data-theme='light'] .zs-snow-mountain-footer {
+  opacity: 0.78;
+}
+
+[data-theme='dark'] .zs-snow-mountain-footer {
+  opacity: 0.56;
+  filter: brightness(0.72) contrast(1.08);
+}
+
+/* Position the frosted Christmas tree gracefully atop the right-side snow mountain ridge */
+.zs-xmas-tree-backdrop {
+  bottom: 32px !important;
+  right: 1.5rem !important;
+}
+
+
+/* === ZEHRA STUDIO PURE BOTTOM SNOWDRIFT OVERRIDE === */
+.zs-snow-mountain-footer {
+  height: 76px !important;
+}
+
+.zs-xmas-tree-backdrop {
+  bottom: 16px !important;
+  right: 1.5rem !important;
+}
+
+
+/* === ZEHRA STUDIO MULTI-DEPTH REALISTIC SNOWFALL === */
+@keyframes zsRealSnowSwayLeft {
+  0% {
+    transform: translate3d(0px, -6vh, 0) scale(0.92);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--flake-opacity, 0.85);
+  }
+  35% {
+    transform: translate3d(-22px, 32vh, 0) scale(1);
+  }
+  70% {
+    transform: translate3d(18px, 68vh, 0) scale(0.98);
+  }
+  90% {
+    opacity: var(--flake-opacity, 0.8);
+  }
+  100% {
+    transform: translate3d(-12px, 104vh, 0) scale(0.94);
+    opacity: 0;
+  }
+}
+
+@keyframes zsRealSnowSwayRight {
+  0% {
+    transform: translate3d(0px, -6vh, 0) scale(0.95);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--flake-opacity, 0.85);
+  }
+  38% {
+    transform: translate3d(26px, 35vh, 0) scale(1.03);
+  }
+  72% {
+    transform: translate3d(-16px, 70vh, 0) scale(0.98);
+  }
+  90% {
+    opacity: var(--flake-opacity, 0.8);
+  }
+  100% {
+    transform: translate3d(14px, 104vh, 0) scale(0.94);
+    opacity: 0;
+  }
+}
+
+.zs-real-flake {
+  position: fixed;
+  top: -5vh;
+  border-radius: 9999px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 42;
+  will-change: transform, opacity;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* Light Mode: Crisp white snow cores with subtle glacial-slate rim so flakes show clearly on ivory/light cards */
+[data-theme='light'] .zs-real-flake--near {
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.98) 0%, rgba(226, 236, 248, 0.72) 58%, rgba(186, 206, 232, 0) 100%);
+  box-shadow: 0 1px 4px rgba(100, 125, 160, 0.24);
+  filter: blur(1.2px);
+}
+
+[data-theme='light'] .zs-real-flake--mid {
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, rgba(235, 243, 252, 0.92) 62%, rgba(186, 206, 232, 0) 100%);
+  box-shadow: 0 0 3px rgba(95, 120, 155, 0.34);
+}
+
+[data-theme='light'] .zs-real-flake--far {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(175, 198, 226, 0.45) 75%, transparent 100%);
+  box-shadow: 0 0 2px rgba(95, 120, 155, 0.28);
+}
+
+/* Dark Mode: Luminous moonlight-silver & pure white powder flakes */
+[data-theme='dark'] .zs-real-flake--near {
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.95) 0%, rgba(219, 234, 254, 0.55) 55%, rgba(186, 230, 253, 0) 100%);
+  box-shadow: 0 0 10px rgba(224, 242, 254, 0.35);
+  filter: blur(1.4px);
+}
+
+[data-theme='dark'] .zs-real-flake--mid {
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, rgba(224, 242, 254, 0.85) 60%, rgba(186, 230, 253, 0) 100%);
+  box-shadow: 0 0 6px rgba(224, 242, 254, 0.45);
+}
+
+[data-theme='dark'] .zs-real-flake--far {
+  background: radial-gradient(circle, rgba(248, 250, 252, 0.9) 0%, rgba(203, 213, 225, 0.35) 75%, transparent 100%);
+}
+
+/* Refined bottom snowbank height & smooth Dark Mode moonlight blend */
+.zs-snow-mountain-footer {
+  height: 92px !important;
+}
+
+[data-theme='light'] .zs-snow-mountain-footer {
+  opacity: 0.92 !important;
+}
+
+[data-theme='dark'] .zs-snow-mountain-footer {
+  opacity: 0.44 !important;
+  filter: brightness(0.76) contrast(1.06) !important;
+}
+
+.zs-xmas-tree-backdrop {
+  bottom: 22px !important;
+  right: 1.5rem !important;
+}
+
+
+/* === ZEHRA STUDIO 2ND CHRISTMAS THEME: CLASSIC PINE & GOLD GARLAND === */
+[data-studio-theme='christmas_classic'][data-theme='light'] {
+  --zs-bg: #f3f1ec !important;
+  --zs-surface: rgba(255, 254, 251, 0.94) !important;
+  --zs-surface-soft: #eae5da !important;
+  --zs-sidebar: rgba(242, 239, 231, 0.96) !important;
+  --zs-border: #cfc7b6 !important;
+  --zs-text-primary: #1a211d !important;
+  --zs-text-secondary: #3b4740 !important;
+  --zs-text-muted: #5d6b63 !important;
+  --zs-input-bg: #ffffff !important;
+  --zs-accent: #2c5243 !important;
+  --zs-accent-2: #9e7338 !important;
+  --zs-accent-soft: #e6ede9 !important;
+  --zs-accent-border: #b8c9c0 !important;
+  --zs-solid-btn: #2c5243 !important;
+  --zs-solid-btn-hover: #214034 !important;
+  --zs-solid-btn-text: #ffffff !important;
+  --zs-btn-grad: linear-gradient(125deg, #2c5243 0%, #8f6832 100%) !important;
+}
+
+[data-studio-theme='christmas_classic'][data-theme='dark'] {
+  --zs-bg: #0c1210 !important;
+  --zs-surface: rgba(20, 28, 25, 0.90) !important;
+  --zs-surface-soft: #1d2924 !important;
+  --zs-sidebar: rgba(15, 22, 19, 0.94) !important;
+  --zs-border: #31423b !important;
+  --zs-text-primary: #f4f6f2 !important;
+  --zs-text-secondary: #cad4ce !important;
+  --zs-text-muted: #95a39b !important;
+  --zs-input-bg: #18211e !important;
+  --zs-accent: #e0b979 !important;
+  --zs-accent-2: #98c2b0 !important;
+  --zs-accent-soft: #1f2e28 !important;
+  --zs-accent-border: #3c5249 !important;
+  --zs-solid-btn: #c99e57 !important;
+  --zs-solid-btn-hover: #d9ae66 !important;
+  --zs-solid-btn-text: #121715 !important;
+  --zs-btn-grad: linear-gradient(125deg, #346350 0%, #b08543 100%) !important;
+}
+
+[data-studio-theme='christmas_classic'] .zs-main-workspace .bg-white,
+[data-studio-theme='christmas_classic'] .zs-main-workspace .bg-white\/95,
+[data-studio-theme='christmas_classic'] .zs-main-workspace .bg-white\/90 {
+  background-color: var(--zs-surface) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+/* === ZEHRA STUDIO EXACT USER URL BACKGROUND STYLING === */
+.zs-top-garland-banner {
+  position: fixed !important;
+  top: 0 !important;
+  left: 256px !important;
+  right: 0 !important;
+  height: 92px !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  z-index: 35 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: flex-start !important;
+}
+
+@media (max-width: 1023px) {
+  .zs-top-garland-banner {
+    left: 0 !important;
+  }
+}
+
+.zs-top-garland-banner img {
+  height: 88px !important;
+  width: 50% !important;
+  max-width: 720px !important;
+  object-fit: cover !important;
+  object-position: top center !important;
+}
+
+[data-theme='light'] .zs-top-garland-banner img {
+  mix-blend-mode: multiply !important;
+  opacity: 0.96 !important;
+}
+
+[data-theme='dark'] .zs-top-garland-banner img {
+  mix-blend-mode: normal !important;
+  border-bottom-left-radius: 28px !important;
+  border-bottom-right-radius: 28px !important;
+  opacity: 0.88 !important;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 62%, rgba(0, 0, 0, 0) 100%) !important;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 62%, rgba(0, 0, 0, 0) 100%) !important;
+}
+
+.zs-xmas-tree-backdrop {
+  position: fixed !important;
+  right: 1.25rem !important;
+  bottom: 22px !important;
+  width: min(340px, 28vw) !important;
+  height: auto !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  z-index: 2 !important;
+}
+
+[data-theme='light'] .zs-xmas-tree-backdrop {
+  opacity: 0.82 !important;
+}
+
+[data-theme='dark'] .zs-xmas-tree-backdrop {
+  opacity: 0.72 !important;
+}

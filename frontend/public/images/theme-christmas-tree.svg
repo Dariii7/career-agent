@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="140" viewBox="0 0 120 140" fill="none">
+  <defs>
+    <linearGradient id="frostedPine" x1="30" y1="20" x2="90" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#93c5fd"/>
+      <stop offset="50%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="goldStarTop" x1="52" y1="6" x2="68" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="60" cy="128" rx="40" ry="7" fill="#bae6fd" opacity="0.55"/>
+  <rect x="53" y="110" width="14" height="16" rx="4" fill="#92400e"/>
+  <path d="M60 58L22 112H98L60 58Z" fill="url(#frostedPine)"/>
+  <path d="M60 38L30 84H90L60 38Z" fill="#93c5fd"/>
+  <path d="M60 20L38 56H82L60 20Z" fill="#dbeafe"/>
+  <!-- Champagne & Rose Baubles -->
+  <circle cx="52" cy="46" r="3.2" fill="#fb7185"/>
+  <circle cx="68" cy="49" r="3" fill="#fde047"/>
+  <circle cx="44" cy="74" r="3.5" fill="#fde047"/>
+  <circle cx="62" cy="70" r="3.5" fill="#fb7185"/>
+  <circle cx="76" cy="76" r="3.2" fill="#e0e7ff"/>
+  <circle cx="38" cy="102" r="4" fill="#fb7185"/>
+  <circle cx="60" cy="98" r="4" fill="#fde047"/>
+  <circle cx="82" cy="102" r="4" fill="#fb7185"/>
+  <!-- Top Star -->
+  <path d="M60 6L63 13L70 14L65 19L66 26L60 22.5L54 26L55 19L50 14L57 13L60 6Z" fill="url(#goldStarTop)"/>
+</svg>

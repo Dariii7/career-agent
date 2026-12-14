@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 260" fill="none">
+  <defs>
+    <linearGradient id="bgAura" x1="20" y1="15" x2="400" y2="245" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f472b6" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#c084fc" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="roseGold" x1="60" y1="30" x2="350" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ec4899"/>
+      <stop offset="55%" stop-color="#9333ea"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="cardFill" x1="100" y1="45" x2="320" y2="215" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#fdf2f8" stop-opacity="0.86"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Soft Botanical Halo -->
+  <ellipse cx="210" cy="132" rx="178" ry="104" fill="url(#bgAura)"/>
+  <circle cx="92" cy="70" r="34" fill="#f9a8d4" opacity="0.24"/>
+  <circle cx="334" cy="184" r="42" fill="#ddd6fe" opacity="0.26"/>
+
+  <!-- Botanical Leaves Left -->
+  <path d="M78 198C56 170 55 128 74 96" stroke="url(#roseGold)" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M68 172C48 166 44 148 58 140C70 148 72 162 68 172Z" fill="#f472b6" opacity="0.65"/>
+  <path d="M64 138C46 130 44 112 58 106C68 114 68 128 64 138Z" fill="#c084fc" opacity="0.65"/>
+  <path d="M72 108C58 98 60 82 72 78C80 86 78 100 72 108Z" fill="#fbbf24" opacity="0.65"/>
+
+  <!-- Botanical Leaves Right -->
+  <path d="M342 196C364 166 364 124 344 92" stroke="url(#roseGold)" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M352 170C372 164 376 146 362 138C350 146 348 160 352 170Z" fill="#f472b6" opacity="0.65"/>
+  <path d="M356 136C374 128 376 110 362 104C352 112 352 126 356 136Z" fill="#c084fc" opacity="0.65"/>
+
+  <!-- Central Luxury Calendar Card -->
+  <rect x="108" y="44" width="204" height="168" rx="24" fill="url(#cardFill)" stroke="url(#roseGold)" stroke-width="2.5"/>
+  <path d="M108 68C108 54.7452 118.745 44 132 44H288C301.255 44 312 54.7452 312 68V84H108V68Z" fill="url(#roseGold)"/>
+
+  <!-- Calendar Binding Rings -->
+  <rect x="148" y="34" width="8" height="20" rx="4" fill="#fde68a" stroke="#be185d" stroke-width="1.5"/>
+  <rect x="206" y="34" width="8" height="20" rx="4" fill="#fde68a" stroke="#be185d" stroke-width="1.5"/>
+  <rect x="264" y="34" width="8" height="20" rx="4" fill="#fde68a" stroke="#be185d" stroke-width="1.5"/>
+
+  <!-- Calendar Grid Cells -->
+  <rect x="130" y="102" width="32" height="24" rx="7" fill="#fce7f3"/>
+  <rect x="172" y="102" width="32" height="24" rx="7" fill="#f3e8ff"/>
+  <rect x="214" y="102" width="32" height="24" rx="7" fill="url(#roseGold)"/>
+  <circle cx="230" cy="114" r="4" fill="#ffffff"/>
+  <rect x="256" y="102" width="32" height="24" rx="7" fill="#fef3c7"/>
+
+  <rect x="130" y="136" width="32" height="24" rx="7" fill="#f3e8ff"/>
+  <rect x="172" y="136" width="32" height="24" rx="7" fill="#fce7f3"/>
+  <rect x="214" y="136" width="32" height="24" rx="7" fill="#fce7f3"/>
+  <rect x="256" y="136" width="32" height="24" rx="7" fill="#f3e8ff"/>
+
+  <!-- Elegant Floating Offer / Confidence Badge -->
+  <rect x="132" y="172" width="156" height="24" rx="12" fill="#fdf2f8" stroke="#f472b6" stroke-width="1.4"/>
+  <circle cx="148" cy="184" r="5" fill="#ec4899"/>
+  <rect x="160" y="181" width="76" height="6" rx="3" fill="#9d174d" opacity="0.75"/>
+  <rect x="244" y="181" width="30" height="6" rx="3" fill="#d97706" opacity="0.8"/>
+
+  <!-- Four-Point Champagne & Rose Sparkles -->
+  <path d="M98 44L100.5 51.5L108 54L100.5 56.5L98 64L95.5 56.5L88 54L95.5 51.5L98 44Z" fill="#f59e0b"/>
+  <path d="M328 52L330 58L336 60L330 62L328 68L326 62L320 60L326 58L328 52Z" fill="#ec4899"/>
+  <path d="M318 206L319.8 211.2L325 213L319.8 214.8L318 220L316.2 214.8L311 213L316.2 211.2L318 206Z" fill="#a855f7"/>
+</svg>

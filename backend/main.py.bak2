@@ -1,0 +1,819 @@
+import hashlib
+import hmac
+import json
+import os
+import re
+import uuid
+from datetime import datetime, timezone
+from io import BytesIO
+from urllib.parse import quote
+
+import httpx
+from docx import Document
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
+from google import genai
+from supabase import create_client
+
+load_dotenv()
+
+SUPABASE_URL = os.environ["SUPABASE_URL"]
+SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+APP_SECRET = os.getenv("APP_SECRET_KEY") or SUPABASE_SERVICE_ROLE_KEY[:32]
+
+supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+ai_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+
+app = FastAPI(title="Career Agent API", version="2.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# --- AUTH & HELPERS ---
+
+def get_current_user(authorization: str | None = Header(default=None)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Missing Bearer token")
+    jwt_token = authorization.split(" ", 1)[1].strip()
+    user_resp = supabase.auth.get_user(jwt_token)
+    if not user_resp or not user_resp.user:
+        raise HTTPException(status_code=401, detail="Invalid or expired session token")
+    return user_resp.user
+
+
+def gemini_json(prompt: str) -> dict:
+    if not ai_client:
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not configured in backend/.env")
+    resp = ai_client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt,
+    )
+    raw = (resp.text or "").strip()
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[-1]
+    if raw.endswith("```"):
+        raw = raw.rsplit("```", 1)[0]
+    return json.loads(raw.strip())
+
+
+def extract_resume_text(filename: str, content: bytes) -> str:
+    lower = filename.lower()
+    if lower.endswith(".docx"):
+        doc = Document(BytesIO(content))
+        return "\n".join(p.text for p in doc.paragraphs if p.text.strip())
+
+    # PDF extraction with library fallbacks
+    for mod_name in ("pypdf", "PyPDF2"):
+        try:
+            mod = __import__(mod_name)
+            reader = mod.PdfReader(BytesIO(content))
+            pages = [page.extract_text() or "" for page in reader.pages]
+            text = "\n".join(pages).strip()
+            if text:
+                return text
+        except Exception:
+            pass
+
+    try:
+        import fitz  # PyMuPDF
+
+        pdf = fitz.open(stream=content, filetype="pdf")
+        return "\n".join(page.get_text() for page in pdf).strip()
+    except Exception:
+        return content.decode("utf-8", errors="ignore")[:8000]
+
+
+def build_tailored_pdf(
+    full_name: str,
+    email: str,
+    job_title: str,
+    company: str,
+    tailored_summary: str,
+    matched_skills: list[str],
+    base_resume_text: str,
+) -> bytes:
+    try:
+        from reportlab.lib.pagesizes import LETTER
+        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+
+        buf = BytesIO()
+        doc = SimpleDocTemplate(buf, pagesize=LETTER, topMargin=36, bottomMargin=36, leftMargin=44, rightMargin=44)
+        styles = getSampleStyleSheet()
+        title_style = ParagraphStyle("NameHeader", parent=styles["Heading1"], fontSize=16, spaceAfter=4)
+        sub_style = ParagraphStyle("SubHeader", parent=styles["Normal"], fontSize=9.5, textColor="#475569", spaceAfter=12)
+        h2_style = ParagraphStyle("SecHeader", parent=styles["Heading2"], fontSize=11, spaceBefore=10, spaceAfter=4)
+        body_style = ParagraphStyle("BodyTextCustom", parent=styles["Normal"], fontSize=9.5, leading=13)
+
+        safe = lambda s: (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        story = [
+            Paragraph(safe(full_name or email), title_style),
+            Paragraph(f"{safe(email)} | Tailored for {safe(job_title)} at {safe(company)}", sub_style),
+            Paragraph("TAILORED PROFESSIONAL SUMMARY", h2_style),
+            Paragraph(safe(tailored_summary), body_style),
+            Paragraph("CORE ALIGNED SKILLS", h2_style),
+            Paragraph(safe(", ".join(matched_skills)), body_style),
+            Paragraph("EXPERIENCE & BACKGROUND", h2_style),
+        ]
+        for line in (base_resume_text or "").splitlines():
+            clean = line.strip()
+            if clean:
+                story.append(Paragraph(safe(clean), body_style))
+                story.append(Spacer(1, 3))
+
+        doc.build(story)
+        return buf.getvalue()
+    except Exception:
+        # Fallback if reportlab is not installed
+        lines = [
+            full_name or email,
+            f"Tailored for {job_title} at {company}",
+            "",
+            "SUMMARY:",
+            tailored_summary,
+            "",
+            "SKILLS: " + ", ".join(matched_skills),
+            "",
+            base_resume_text[:3500],
+        ]
+        text_payload = "\n".join(lines).replace("(", "[").replace(")", "]")
+        stream = f"BT /F1 10 Tf 40 750 Td ({text_payload[:1800]}) Tj ET"
+        pdf_bytes = (
+            "%PDF-1.4\n1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n"
+            "2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n"
+            "3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>endobj\n"
+            f"4 0 obj<< /Length {len(stream)} >>stream\n{stream}\nendstream\nendobj\n"
+            "5 0 obj<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>endobj\n"
+            "xref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000241 00000 n \n"
+            f"0000000{290 + len(stream)} 00000 n \ntrailer<< /Size 6 /Root 1 0 R >>\nstartxref\n{360 + len(stream)}\n%%EOF"
+        ).encode("latin-1", errors="ignore")
+        return pdf_bytes
+
+
+def make_decision_token(app_id: str) -> str:
+    return hmac.new(APP_SECRET.encode(), app_id.encode(), hashlib.sha256).hexdigest()[:24]
+
+
+def send_approval_email(to_email: str, app_id: str, job_title: str, company: str, score: int, summary: str):
+    user2_email = os.getenv("USER2_EMAIL", "").strip().lower()
+    if user2_email and to_email.strip().lower() == user2_email:
+        api_key = os.getenv("RESEND_API_KEY_USER2") or os.getenv("RESEND_API_KEY_USER1")
+    else:
+        api_key = os.getenv("RESEND_API_KEY_USER1")
+
+    if not api_key:
+        return
+
+    token = make_decision_token(app_id)
+    approve_url = f"{API_BASE_URL}/api/applications/{app_id}/decision?action=approve&token={token}"
+    reject_url = f"{API_BASE_URL}/api/applications/{app_id}/decision?action=reject&token={token}"
+
+    html = f"""
+    <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:20px;border:1px solid #e2e8f0;border-radius:12px;">
+      <h2 style="color:#1e293b;">New {score}% Match: {job_title} at {company}</h2>
+      <p style="color:#475569;">{summary}</p>
+      <div style="margin-top:24px;">
+        <a href="{approve_url}" style="background:#4f46e5;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;margin-right:10px;">
+          Approve &amp; Queue Auto-Apply
+        </a>
+        <a href="{reject_url}" style="background:#e2e8f0;color:#334155;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">
+          Skip Role
+        </a>
+      </div>
+    </div>
+    """
+    try:
+        httpx.post(
+            "[https://api.resend.com/emails](https://api.resend.com/emails)",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={
+                "from": "Career Agent <onboarding@resend.dev>",
+                "to": [to_email],
+                "subject": f"[{score}% Match] {job_title} — {company}",
+                "html": html,
+            },
+            timeout=10,
+        )
+    except Exception:
+        pass
+
+
+# --- CORE ENDPOINTS ---
+
+@app.get("/health")
+async def health_check():
+    return {"status": "healthy", "gemini_configured": bool(GEMINI_API_KEY)}
+
+
+@app.post("/api/resumes/upload")
+async def upload_resume(file: UploadFile = File(...), user=Depends(get_current_user)):
+    content = await file.read()
+    filename = file.filename or "resume.pdf"
+    raw_text = extract_resume_text(filename, content)
+    storage_path = f"{user.id}/{uuid.uuid4().hex[:8]}_{filename}"
+
+    supabase.storage.from_("resumes").upload(
+        storage_path,
+        content,
+        {"content-type": file.content_type or "application/pdf", "upsert": "true"},
+    )
+
+    supabase.table("profiles").upsert(
+        {"id": user.id, "email": user.email},
+        on_conflict="id",
+    ).execute()
+
+    supabase.table("resumes").update({"is_primary": False}).eq("user_id", user.id).execute()
+    inserted = (
+        supabase.table("resumes")
+        .insert(
+            {
+                "user_id": user.id,
+                "file_name": filename,
+                "storage_path": storage_path,
+                "raw_text": raw_text,
+                "is_primary": True,
+            }
+        )
+        .execute()
+        .data[0]
+    )
+    return {"status": "uploaded", "resume": inserted}
+
+
+@app.post("/api/jobs/analyze")
+async def analyze_job(payload: dict, user=Depends(get_current_user)):
+    title = payload.get("title", "").strip()
+    company = payload.get("company", "").strip()
+    location = payload.get("location", "Remote / Hybrid").strip()
+    job_url = payload.get("job_url", "").strip()
+    description = payload.get("description", "").strip()
+
+    if not title or not company or not description:
+        raise HTTPException(status_code=400, detail="Title, company, and description are required.")
+
+    resume_res = (
+        supabase.table("resumes")
+        .select("*")
+        .eq("user_id", user.id)
+        .eq("is_primary", True)
+        .limit(1)
+        .execute()
+    )
+    if not resume_res.data:
+        raise HTTPException(status_code=400, detail="Please upload a primary resume under Resume & Profile first.")
+    resume = resume_res.data[0]
+
+    profile_res = supabase.table("profiles").select("*").eq("id", user.id).maybe_single().execute()
+    full_name = (profile_res.data or {}).get("full_name") or user.email
+
+    prompt = f"""
+    Analyze this candidate's resume against the job posting and return ONLY valid JSON:
+    {{
+      "match_score": <integer 0-100>,
+      "matched_skills": ["skill1", "skill2"],
+      "missing_skills": ["gap1", "gap2"],
+      "tailored_summary": "3-4 sentence ATS-optimized summary tailored to {title} at {company} using only truthful candidate experience."
+    }}
+
+    CANDIDATE RESUME:
+    {resume.get("raw_text", "")[:4500]}
+
+    JOB POSTING ({title} at {company}):
+    {description[:4500]}
+    """
+    analysis = gemini_json(prompt)
+    score = int(analysis.get("match_score", 75))
+    matched = analysis.get("matched_skills") or []
+    missing = analysis.get("missing_skills") or []
+    tailored_summary = analysis.get("tailored_summary") or ""
+
+    pdf_bytes = build_tailored_pdf(
+        full_name=full_name,
+        email=user.email,
+        job_title=title,
+        company=company,
+        tailored_summary=tailored_summary,
+        matched_skills=matched,
+        base_resume_text=resume.get("raw_text", ""),
+    )
+    tailored_path = f"{user.id}/tailored/{uuid.uuid4().hex[:12]}.pdf"
+    supabase.storage.from_("resumes").upload(
+        tailored_path,
+        pdf_bytes,
+        {"content-type": "application/pdf", "upsert": "true"},
+    )
+
+    job_row = (
+        supabase.table("jobs")
+        .insert(
+            {
+                "user_id": user.id,
+                "title": title,
+                "company": company,
+                "location": location,
+                "job_url": job_url or None,
+                "description": description,
+                "source": "manual_entry",
+            }
+        )
+        .execute()
+        .data[0]
+    )
+
+    app_row = (
+        supabase.table("applications")
+        .insert(
+            {
+                "user_id": user.id,
+                "job_id": job_row["id"],
+                "resume_id": resume["id"],
+                "status": "pending_approval",
+                "match_score": score,
+                "gap_analysis": analysis,
+                "tailored_resume_path": tailored_path,
+            }
+        )
+        .execute()
+        .data[0]
+    )
+
+    send_approval_email(user.email, app_row["id"], title, company, score, tailored_summary)
+
+    return {
+        "application_id": app_row["id"],
+        "match_score": score,
+        "matched_skills": matched,
+        "missing_skills": missing,
+        "tailored_summary": tailored_summary,
+        "analysis": analysis,
+    }
+
+
+@app.get("/api/applications/{app_id}/decision", response_class=HTMLResponse)
+async def decide_application_via_email(
+    app_id: str,
+    action: str = Query(...),
+    token: str = Query(default=""),
+):
+    new_status = "approved" if action == "approve" else "rejected"
+    apply_mode = "auto" if action == "approve" else "dismissed"
+
+    supabase.table("applications").update(
+        {
+            "status": new_status,
+            "apply_mode": apply_mode,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+    ).eq("id", app_id).execute()
+
+    label = "Approved & Queued for Auto-Apply" if action == "approve" else "Skipped"
+    return f"""
+    <html>
+      <body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;background:#f8fafc;">
+        <div style="background:#fff;padding:32px;border-radius:16px;border:1px solid #e2e8f0;text-align:center;max-width:420px;">
+          <h2 style="color:#0f172a;margin-bottom:8px;">Application {label}</h2>
+          <p style="color:#475569;">Your Kanban board has been updated. You can close this tab now.</p>
+        </div>
+      </body>
+    </html>
+    """
+
+
+@app.post("/api/referrals/generate")
+async def generate_referral_outreach(payload: dict, user=Depends(get_current_user)):
+    company = payload.get("company", "").strip()
+    role = payload.get("role", "").strip()
+    if not company or not role:
+        raise HTTPException(status_code=400, detail="Company and role are required.")
+
+    resume_res = (
+        supabase.table("resumes")
+        .select("raw_text")
+        .eq("user_id", user.id)
+        .eq("is_primary", True)
+        .limit(1)
+        .execute()
+    )
+    resume_text = resume_res.data[0]["raw_text"][:2500] if resume_res.data else ""
+
+    prompt = f"""
+    Write LinkedIn referral outreach copy for a candidate applying to {role} at {company}.
+    Candidate Resume Snippet: {resume_text}
+    Return ONLY valid JSON:
+    {{
+      "connection_note": "Under 280 characters polite LinkedIn connection request",
+      "direct_message": "Short 4-5 sentence follow-up DM asking for referral guidance"
+    }}
+    """
+    copy_data = gemini_json(prompt)
+    copy_data["recruiter_search_url"] = (
+        f"[https://www.linkedin.com/search/results/people/?keywords=](https://www.linkedin.com/search/results/people/?keywords=){quote(f'{company} recruiter')}"
+    )
+    copy_data["peer_search_url"] = (
+        f"[https://www.linkedin.com/search/results/people/?keywords=](https://www.linkedin.com/search/results/people/?keywords=){quote(f'{company} {role}')}"
+    )
+    return copy_data
+
+
+# --- UPGRADED ROUTES: NOTIFICATIONS, COMPANY INSIGHTS, INTERVIEW PREP, DOCX ROUND-TRIP ---
+
+@app.post("/api/notifications/{notif_id}/decide")
+async def decide_notification(notif_id: str, payload: dict, user=Depends(get_current_user)):
+    action = payload.get("action")
+    notif = (
+        supabase.table("notifications")
+        .select("*")
+        .eq("id", notif_id)
+        .eq("user_id", user.id)
+        .single()
+        .execute()
+        .data
+    )
+    app_id = notif.get("application_id")
+    if action == "auto":
+        new_status, apply_mode = "approved", "auto"
+    elif action == "manual":
+        new_status, apply_mode = "manual_applying", "manual"
+    else:
+        new_status, apply_mode = "rejected", "dismissed"
+
+    supabase.table("notifications").update({"is_read": True, "decision": action}).eq("id", notif_id).execute()
+    if app_id:
+        supabase.table("applications").update({"status": new_status, "apply_mode": apply_mode}).eq("id", app_id).execute()
+    return {"status": "ok", "application_status": new_status, "apply_mode": apply_mode}
+
+
+@app.post("/api/companies/insights")
+async def get_company_insights(payload: dict, user=Depends(get_current_user)):
+    company = payload["company"].strip()
+    role = payload.get("role", "Specialist / Engineer").strip()
+    location = payload.get("location", "India").strip()
+
+    prompt = f"""
+    Provide realistic market intelligence for {company} for the role "{role}" in {location}.
+    Return ONLY valid JSON:
+    {{
+      "overview": "2-sentence summary of company domain and reputation",
+      "work_culture_rating": "e.g. 4.1 / 5 (estimated)",
+      "interview_difficulty": "Easy | Moderate | Hard",
+      "pros": ["...", "..."],
+      "cons": ["...", "..."],
+      "salary_estimate": {{
+        "entry_level": "e.g. 5 - 8 LPA",
+        "mid_level": "e.g. 10 - 16 LPA",
+        "senior_level": "e.g. 18 - 28 LPA",
+        "notes": "Compensation varies by city, experience, and bonus structure."
+      }}
+    }}
+    """
+    data = gemini_json(prompt)
+    q_comp = quote(company)
+    q_role = quote(f"{company} {role}")
+    data["external_links"] = {
+        "ambitionbox": f"[https://www.ambitionbox.com/search?q=](https://www.ambitionbox.com/search?q=){q_comp}",
+        "glassdoor": f"[https://www.glassdoor.co.in/Search/results.htm?keyword=](https://www.glassdoor.co.in/Search/results.htm?keyword=){q_comp}",
+        "linkedin_salary": f"[https://www.linkedin.com/jobs/search/?keywords=](https://www.linkedin.com/jobs/search/?keywords=){q_role}",
+        "levels_fyi": f"[https://www.levels.fyi/t/software-engineer?search=](https://www.levels.fyi/t/software-engineer?search=){q_comp}",
+    }
+    supabase.table("companies").upsert(
+        {"user_id": user.id, "name": company, "rating_summary": data.get("overview"), "salary_benchmark": data},
+        on_conflict="user_id,name",
+    ).execute()
+    return data
+
+
+@app.post("/api/interviews/prep")
+async def generate_interview_prep(payload: dict, user=Depends(get_current_user)):
+    company = payload["company"]
+    role = payload["role"]
+    jd = payload.get("description", "")[:3500]
+
+    resume_res = (
+        supabase.table("resumes")
+        .select("raw_text")
+        .eq("user_id", user.id)
+        .eq("is_primary", True)
+        .limit(1)
+        .execute()
+    )
+    resume_text = resume_res.data[0]["raw_text"][:3000] if resume_res.data else ""
+
+    prompt = f"""
+    Prepare a targeted interview guide for {role} at {company}.
+    Candidate Resume: {resume_text}
+    Job Description: {jd}
+    Return ONLY valid JSON:
+    {{
+      "technical_questions": [{{"question": "...", "ideal_answer_points": "..."}}],
+      "behavioral_questions": [{{"question": "...", "star_tip": "..."}}],
+      "questions_to_ask_interviewer": ["...", "..."]
+    }}
+    """
+    prep_data = gemini_json(prompt)
+    coach_prompt = (
+        f"Act as a senior hiring manager at {company} interviewing me for {role}. "
+        f"Ask me one realistic technical or scenario question at a time, critique my answer, "
+        f"and help me bridge any skill gaps.\n\nJob Summary:\n{jd[:1200]}\n\nMy Background:\n{resume_text[:1200]}"
+    )
+    encoded_prompt = quote(coach_prompt)
+    prep_data["ai_launchers"] = {
+        "chatgpt_url": f"[https://chatgpt.com/?q=](https://chatgpt.com/?q=){encoded_prompt}",
+        "claude_url": f"[https://claude.ai/new?q=](https://claude.ai/new?q=){encoded_prompt}",
+    }
+    return prep_data
+
+
+@app.get("/api/applications/{app_id}/export-docx")
+async def export_tailored_docx(app_id: str, user=Depends(get_current_user)):
+    app_row = (
+        supabase.table("applications")
+        .select("*, jobs(*), profiles(full_name, email)")
+        .eq("id", app_id)
+        .eq("user_id", user.id)
+        .single()
+        .execute()
+        .data
+    )
+    resume_row = (
+        supabase.table("resumes")
+        .select("raw_text")
+        .eq("user_id", user.id)
+        .eq("is_primary", True)
+        .limit(1)
+        .execute()
+        .data[0]
+    )
+    gap = app_row.get("gap_analysis") or {}
+    doc = Document()
+    doc.add_heading((app_row.get("profiles") or {}).get("full_name") or user.email, level=1)
+    doc.add_heading("Tailored Professional Summary", level=2)
+    doc.add_paragraph(gap.get("tailored_summary", ""))
+    doc.add_heading("Highlighted Skills", level=2)
+    doc.add_paragraph(", ".join(gap.get("matched_skills", [])))
+    doc.add_heading("Experience & Background", level=2)
+    doc.add_paragraph(resume_row.get("raw_text", ""))
+
+    buf = BytesIO()
+    doc.save(buf)
+    buf.seek(0)
+    filename = f"tailored_{app_id[:8]}.docx"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/applications/{app_id}/upload-custom-pdf")
+async def upload_custom_tailored_pdf(app_id: str, file: UploadFile = File(...), user=Depends(get_current_user)):
+    content = await file.read()
+    storage_path = f"{user.id}/tailored/{app_id}_custom.pdf"
+    supabase.storage.from_("resumes").upload(
+        storage_path, content, {"content-type": "application/pdf", "upsert": "true"}
+    )
+    supabase.table("applications").update({"tailored_resume_path": storage_path}).eq(
+        "id", app_id
+    ).eq("user_id", user.id).execute()
+    return {"status": "updated", "tailored_resume_path": storage_path}
+
+# --- INTEGRATED JOB PORTAL DISCOVERY & AUTO-APPLY RUNNER ---
+
+def _fetch_greenhouse_board(slug: str, company_name: str) -> list[dict]:
+    try:
+        r = httpx.get(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true", timeout=10)
+        if r.status_code != 200:
+            return []
+        return [
+            {
+                "title": j.get("title", ""),
+                "company": company_name,
+                "location": (j.get("location") or {}).get("name", "Remote"),
+                "job_url": j.get("absolute_url", ""),
+                "description": (j.get("content") or "")[:5000],
+                "source": "greenhouse",
+            }
+            for j in r.json().get("jobs", [])[:8]
+        ]
+    except Exception:
+        return []
+
+
+def _fetch_lever_board(slug: str, company_name: str) -> list[dict]:
+    try:
+        r = httpx.get(f"https://api.lever.co/v0/postings/{slug}?mode=json", timeout=10)
+        if r.status_code != 200:
+            return []
+        return [
+            {
+                "title": j.get("text", ""),
+                "company": company_name,
+                "location": (j.get("categories") or {}).get("location", "Remote"),
+                "job_url": j.get("hostedUrl", ""),
+                "description": (j.get("descriptionPlain") or "")[:5000],
+                "source": "lever",
+            }
+            for j in r.json()[:8]
+        ]
+    except Exception:
+        return []
+
+
+def _fetch_smartrecruiters_board(slug: str, company_name: str) -> list[dict]:
+    try:
+        url = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings"
+        r = httpx.get(url, timeout=10)
+        if r.status_code != 200:
+            return []
+        out = []
+        for j in r.json().get("content", [])[:6]:
+            pid = j.get("id")
+            if not pid:
+                continue
+            detail = httpx.get(f"{url}/{pid}", timeout=8).json()
+            secs = (detail.get("jobAd") or {}).get("sections") or {}
+            desc = "\n".join((secs.get(k) or {}).get("text", "") for k in ("jobDescription", "qualifications"))
+            out.append(
+                {
+                    "title": j.get("name", ""),
+                    "company": company_name,
+                    "location": ((j.get("location") or {}).get("city") or "Remote"),
+                    "job_url": f"https://jobs.smartrecruiters.com/{slug}/{pid}",
+                    "description": desc[:5000],
+                    "source": "smartrecruiters",
+                }
+            )
+        return out
+    except Exception:
+        return []
+
+
+@app.post("/api/jobs/discover")
+async def discover_jobs_now(payload: dict = {}, user=Depends(get_current_user)):
+    resume_res = (
+        supabase.table("resumes")
+        .select("*")
+        .eq("user_id", user.id)
+        .eq("is_primary", True)
+        .limit(1)
+        .execute()
+    )
+    if not resume_res.data:
+        raise HTTPException(status_code=400, detail="Upload a primary resume under Resume & Profile first.")
+    resume = resume_res.data[0]
+
+    prof_res = supabase.table("profiles").select("*").eq("id", user.id).maybe_single().execute()
+    prof = prof_res.data or {}
+    full_name = prof.get("full_name") or user.email
+    min_score = int(prof.get("min_notify_score") or 65)
+
+    custom_companies = [c.strip() for c in (payload.get("companies") or "").split(",") if c.strip()]
+    targets = custom_companies or prof.get("target_companies") or ["Novotech", "IQVIA", "Parexel", "Fortrea"]
+
+    raw_jobs = []
+    for comp in targets[:6]:
+        slug = re.sub(r"[^a-z0-9]", "", comp.lower())
+        raw_jobs.extend(_fetch_greenhouse_board(slug, comp))
+        raw_jobs.extend(_fetch_lever_board(slug, comp))
+        raw_jobs.extend(_fetch_smartrecruiters_board(slug, comp))
+
+    created = []
+    for job in raw_jobs[:12]:
+        if not job.get("job_url") or not job.get("description"):
+            continue
+        dup = (
+            supabase.table("jobs")
+            .select("id")
+            .eq("user_id", user.id)
+            .eq("job_url", job["job_url"])
+            .execute()
+        )
+        if dup.data:
+            continue
+
+        prompt = f"""
+        Evaluate candidate fit for {job['title']} at {job['company']}. Return ONLY valid JSON:
+        {{
+          "match_score": <integer 0-100>,
+          "hire_chance": "High | Medium | Low",
+          "chance_reason": "1-2 sentences on shortlisting odds",
+          "matched_skills": ["..."],
+          "missing_skills": ["..."],
+          "resume_edits": ["Actionable resume tip 1", "Actionable resume tip 2"],
+          "tailored_summary": "3-sentence ATS summary aligned to this role"
+        }}
+        RESUME: {resume.get("raw_text", "")[:3500]}
+        JOB: {job["description"][:3500]}
+        """
+        try:
+            fit = gemini_json(prompt)
+        except Exception:
+            continue
+
+        score = int(fit.get("match_score", 0))
+        if score < min_score:
+            continue
+
+        pdf_bytes = build_tailored_pdf(
+            full_name=full_name,
+            email=user.email,
+            job_title=job["title"],
+            company=job["company"],
+            tailored_summary=fit.get("tailored_summary", ""),
+            matched_skills=fit.get("matched_skills") or [],
+            base_resume_text=resume.get("raw_text", ""),
+        )
+        tailored_path = f"{user.id}/tailored/{uuid.uuid4().hex[:12]}.pdf"
+        supabase.storage.from_("resumes").upload(
+            tailored_path, pdf_bytes, {"content-type": "application/pdf", "upsert": "true"}
+        )
+
+        job_row = supabase.table("jobs").insert({"user_id": user.id, **job}).execute().data[0]
+        app_row = (
+            supabase.table("applications")
+            .insert(
+                {
+                    "user_id": user.id,
+                    "job_id": job_row["id"],
+                    "resume_id": resume["id"],
+                    "status": "pending_approval",
+                    "match_score": score,
+                    "hire_chance": fit.get("hire_chance"),
+                    "chance_reason": fit.get("chance_reason"),
+                    "resume_edits": fit.get("resume_edits") or [],
+                    "gap_analysis": fit,
+                    "tailored_resume_path": tailored_path,
+                }
+            )
+            .execute()
+            .data[0]
+        )
+
+        supabase.table("notifications").insert(
+            {
+                "user_id": user.id,
+                "application_id": app_row["id"],
+                "company_name": job["company"],
+                "job_title": job["title"],
+                "match_score": score,
+                "hire_chance": fit.get("hire_chance"),
+                "chance_reason": fit.get("chance_reason"),
+                "resume_edits": fit.get("resume_edits") or [],
+                "referral_leads": [
+                    {
+                        "role": f"Recruiter at {job['company']}",
+                        "linkedin_search": f"https://www.linkedin.com/search/results/people/?keywords={quote(job['company'] + ' recruiter')}",
+                    }
+                ],
+            }
+        ).execute()
+        created.append({"title": job["title"], "company": job["company"], "score": score, "source": job["source"]})
+
+    return {"scanned": len(raw_jobs), "matched": len(created), "jobs": created}
+
+
+@app.post("/api/applications/run-auto-apply")
+async def trigger_auto_apply_queue(user=Depends(get_current_user)):
+    approved = (
+        supabase.table("applications")
+        .select("*, jobs(*)")
+        .eq("user_id", user.id)
+        .eq("status", "approved")
+        .execute()
+        .data
+        or []
+    )
+    if not approved:
+        return {"processed": 0, "message": "No cards in Auto-Apply Queued right now."}
+
+    moved_manual = 0
+    for item in approved:
+        job = item.get("jobs") or {}
+        supabase.table("applications").update({"status": "manual_applying"}).eq("id", item["id"]).execute()
+        supabase.table("notifications").insert(
+            {
+                "user_id": user.id,
+                "application_id": item["id"],
+                "company_name": job.get("company", "Company"),
+                "job_title": job.get("title", "Role"),
+                "match_score": item.get("match_score"),
+                "hire_chance": "Quick-Apply Ready",
+                "chance_reason": "Tailored PDF & form answers prepared. Open Quick-Apply Helper on your Board to finish submission.",
+            }
+        ).execute()
+        moved_manual += 1
+
+    return {
+        "processed": moved_manual,
+        "message": f"Prepared {moved_manual} queued job(s) with Tailored PDFs in Manual Applying / Quick-Apply Helper.",
+    }

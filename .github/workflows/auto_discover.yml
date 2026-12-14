@@ -1,0 +1,29 @@
+name: Autonomous SAS Job Discovery & Email Alerts
+
+on:
+  schedule:
+    - cron: "0 */2 * * *" # Runs automatically every 2 hours
+  workflow_dispatch:
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+      - name: Run Multi-Portal SAS Job Discovery
+        working-directory: backend
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          RESEND_API_KEY_USER1: ${{ secrets.RESEND_API_KEY_USER1 }}
+          RESEND_API_KEY_USER2: ${{ secrets.RESEND_API_KEY_USER2 }}
+          USER2_EMAIL: ${{ secrets.USER2_EMAIL }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: python discover_jobs.py

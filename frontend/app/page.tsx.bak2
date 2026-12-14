@@ -1,0 +1,2596 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { createClient, User } from '@supabase/supabase-js';
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
+
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+
+type TabKey =
+  | 'notifications'
+  | 'kanban'
+  | 'analyze'
+  | 'companies'
+  | 'insights'
+  | 'calendar'
+  | 'prep'
+  | 'integrations'
+  | 'settings';
+
+interface Profile {
+  id: string;
+  email: string;
+  full_name: string | null;
+  target_companies: string[] | null;
+  phone?: string | null;
+  linkedin_url?: string | null;
+  current_location?: string | null;
+  notice_period?: string | null;
+  expected_salary?: string | null;
+  min_notify_score?: number | null;
+}
+
+interface ResumeItem {
+  id: string;
+  file_name: string;
+  is_primary: boolean;
+  created_at: string;
+}
+
+interface ApplicationItem {
+  id: string;
+  status: string;
+  apply_mode?: string;
+  match_score: number | null;
+  hire_chance?: string | null;
+  chance_reason?: string | null;
+  resume_edits?: string[] | null;
+  gap_analysis: {
+    match_score?: number;
+    matched_skills?: string[];
+    missing_skills?: string[];
+    tailored_summary?: string;
+  } | null;
+  tailored_resume_path: string | null;
+  created_at: string;
+  applied_at?: string | null;
+  jobs: {
+    id: string;
+    title: string;
+    company: string;
+    location: string | null;
+    job_url: string | null;
+    description: string | null;
+    source?: string | null;
+  } | null;
+}
+
+interface NotificationItem {
+  id: string;
+  application_id: string | null;
+  company_name: string;
+  job_title: string;
+  match_score: number | null;
+  hire_chance: string | null;
+  chance_reason: string | null;
+  resume_edits: string[] | null;
+  referral_leads: Array<{ name?: string; role?: string; linkedin_search?: string }> | null;
+  is_read: boolean;
+  decision: string;
+  created_at: string;
+}
+
+interface CompanyItem {
+  id: string;
+  name: string;
+  industry: string | null;
+  website: string | null;
+  careers_url: string | null;
+  status: string;
+  rating_summary: string | null;
+  salary_benchmark: any;
+  notes: string | null;
+}
+
+interface ReferralContact {
+  id: string;
+  company_name: string;
+  contact_name: string | null;
+  role_title: string | null;
+  linkedin_url: string | null;
+  outreach_message: string | null;
+  status: string;
+}
+
+interface InterviewItem {
+  id: string;
+  application_id: string | null;
+  company_name: string;
+  job_title: string;
+  round_name: string;
+  scheduled_at: string;
+  duration_minutes: number;
+  meeting_link: string | null;
+  interviewer_names: string | null;
+  prep_notes: string | null;
+  status: string;
+}
+
+const KANBAN_STAGES = [
+  { key: 'pending_approval', label: 'Pending Decision', badge: 'bg-amber-100 text-amber-800' },
+  { key: 'approved', label: 'Auto-Apply Queued', badge: 'bg-indigo-100 text-indigo-800' },
+  { key: 'manual_applying', label: 'Manual Applying', badge: 'bg-sky-100 text-sky-800' },
+  { key: 'auto_applying', label: 'Auto-Applying', badge: 'bg-purple-100 text-purple-800' },
+  { key: 'applied', label: 'Applied', badge: 'bg-emerald-100 text-emerald-800' },
+  { key: 'interview', label: 'Interview', badge: 'bg-blue-100 text-blue-800' },
+  { key: 'offer', label: 'Offer', badge: 'bg-green-100 text-green-800' },
+  { key: 'rejected', label: 'Skipped / Rejected', badge: 'bg-slate-200 text-slate-700' },
+];
+
+export default function CareerAgentDashboard() {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<TabKey>('notifications');
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [banner, setBanner] = useState<{ type: 'info' | 'error' | 'success'; text: string } | null>(null);
+
+  // Core Data States
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [resumes, setResumes] = useState<ResumeItem[]>([]);
+  const [applications, setApplications] = useState<ApplicationItem[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [companies, setCompanies] = useState<CompanyItem[]>([]);
+  const [contacts, setContacts] = useState<ReferralContact[]>([]);
+  const [interviews, setInterviews] = useState<InterviewItem[]>([]);
+
+  // Quick-Apply & Custom PDF Drawer State
+  const [quickApplyApp, setQuickApplyApp] = useState<ApplicationItem | null>(null);
+  const customPdfInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingCustomForAppId, setUploadingCustomForAppId] = useState<string | null>(null);
+
+  // Analyze & Tailor Form
+  const [jobTitle, setJobTitle] = useState('');
+  const [jobCompany, setJobCompany] = useState('');
+  const [jobLocation, setJobLocation] = useState('');
+  const [jobUrl, setJobUrl] = useState('');
+  const [jobDescription, setJobDescription] = useState('');
+  const [analyzing, setAnalyzing] = useState(false);
+  const [latestAnalysis, setLatestAnalysis] = useState<any>(null);
+
+  // Company Board & Referrals Form
+  const [newCompanyName, setNewCompanyName] = useState('');
+  const [newCompanyIndustry, setNewCompanyIndustry] = useState('');
+  const [newCompanyCareers, setNewCompanyCareers] = useState('');
+  const [newCompanyNotes, setNewCompanyNotes] = useState('');
+  const [refCompany, setRefCompany] = useState('');
+  const [refRole, setRefRole] = useState('');
+  const [refResult, setRefResult] = useState<any>(null);
+  const [generatingRef, setGeneratingRef] = useState(false);
+
+  // Reviews & Salary Tab
+  const [insightCompany, setInsightCompany] = useState('');
+  const [insightRole, setInsightRole] = useState('');
+  const [insightLocation, setInsightLocation] = useState('India');
+  const [insightData, setInsightData] = useState<any>(null);
+  const [loadingInsights, setLoadingInsights] = useState(false);
+
+// Interview Calendar Form & View
+  const [calMonth, setCalMonth] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const now = new Date();
+    setCalMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+  }, []);
+
+  const [intCompany, setIntCompany] = useState('');
+  const [intRole, setIntRole] = useState('');
+  const [intRound, setIntRound] = useState('Technical Round 1');
+  const [intDateTime, setIntDateTime] = useState('');
+  const [intDuration, setIntDuration] = useState(45);
+  const [intLink, setIntLink] = useState('');
+  const [intInterviewers, setIntInterviewers] = useState('');
+  const [intNotes, setIntNotes] = useState('');
+  const [savingInterview, setSavingInterview] = useState(false);
+
+  // Multi-AI Interview Prep Studio
+  const [prepAppId, setPrepAppId] = useState('');
+  const [prepCompany, setPrepCompany] = useState('');
+  const [prepRole, setPrepRole] = useState('');
+  const [prepDescription, setPrepDescription] = useState('');
+  const [prepData, setPrepData] = useState<any>(null);
+  const [loadingPrep, setLoadingPrep] = useState(false);
+
+  // Profile & Settings Form
+  const [fullName, setFullName] = useState('');
+  const [targetCompaniesInput, setTargetCompaniesInput] = useState('');
+  const [phone, setPhone] = useState('');
+  const [linkedinUrl, setLinkedinUrl] = useState('');
+  const [currentLocation, setCurrentLocation] = useState('');
+  const [noticePeriod, setNoticePeriod] = useState('');
+  const [expectedSalary, setExpectedSalary] = useState('');
+  const [minNotifyScore, setMinNotifyScore] = useState(70);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingResume, setUploadingResume] = useState(false);
+  const [discoverCompanies, setDiscoverCompanies] = useState('');
+  const [discoveringJobs, setDiscoveringJobs] = useState(false);
+  const [runningAutoQueue, setRunningAutoQueue] = useState(false);
+
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.is_read || n.decision === 'pending').length,
+    [notifications]
+  );
+
+  // Initial Auth + Data Load + Realtime Subscription
+  useEffect(() => {
+    let channel: any;
+    let cancelled = false;
+
+    const init = async () => {
+      const { data } = await supabase.auth.getSession();
+      const session = data.session;
+      if (!session) {
+        router.push('/login');
+        return;
+      }
+
+      setUser(session.user);
+      setToken(session.access_token);
+      await loadAllData(session.user.id);
+      setLoading(false);
+      if (cancelled) return;
+
+      // Live push alerts when discover_jobs.py or backend inserts a notification
+      channel = supabase
+        .channel(`notifications_${session.user.id}_${Date.now()}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${session.user.id}`,
+          },
+          (payload) => {
+            const incoming = payload.new as NotificationItem;
+            setNotifications((prev) => [incoming, ...prev]);
+            setBanner({
+              type: 'info',
+              text: `New ${incoming.match_score ?? ''}% match at ${incoming.company_name}: ${incoming.job_title}`,
+            });
+          }
+        )
+        .subscribe();
+    };
+
+    init();
+    return () => {
+      cancelled = true;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [router]);
+
+  const loadAllData = async (uid: string) => {
+    const [profRes, resRes, appRes, notifRes, compRes, contRes, intRes] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
+      supabase.from('resumes').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
+      supabase
+        .from('applications')
+        .select('*, jobs(*)')
+        .eq('user_id', uid)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', uid)
+        .order('created_at', { ascending: false }),
+      supabase.from('companies').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
+      supabase
+        .from('referral_contacts')
+        .select('*')
+        .eq('user_id', uid)
+        .order('created_at', { ascending: false }),
+      supabase.from('interviews').select('*').eq('user_id', uid).order('scheduled_at', { ascending: true }),
+    ]);
+
+    if (profRes.data) {
+      const p = profRes.data as Profile;
+      setProfile(p);
+      setFullName(p.full_name || '');
+      setTargetCompaniesInput((p.target_companies || []).join(', '));
+      setPhone(p.phone || '');
+      setLinkedinUrl(p.linkedin_url || '');
+      setCurrentLocation(p.current_location || '');
+      setNoticePeriod(p.notice_period || '');
+      setExpectedSalary(p.expected_salary || '');
+      setMinNotifyScore(p.min_notify_score ?? 70);
+    }
+    if (resRes.data) setResumes(resRes.data as ResumeItem[]);
+    if (appRes.data) setApplications(appRes.data as ApplicationItem[]);
+    if (notifRes.data) setNotifications(notifRes.data as NotificationItem[]);
+    if (compRes.data) setCompanies(compRes.data as CompanyItem[]);
+    if (contRes.data) setContacts(contRes.data as ReferralContact[]);
+    if (intRes.data) setInterviews(intRes.data as InterviewItem[]);
+  };
+
+  const authHeaders = () => ({
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  });
+
+  const copyText = async (text: string, label = 'Copied to clipboard') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setBanner({ type: 'success', text: label });
+    } catch {
+      setBanner({ type: 'error', text: 'Clipboard blocked by browser—select and copy manually.' });
+    }
+  };
+
+  // 1. Notification Decision: Apply Automatically vs. Apply Manually
+  const handleNotificationDecision = async (
+    notif: NotificationItem,
+    action: 'auto' | 'manual' | 'dismissed'
+  ) => {
+    try {
+      const res = await fetch(`${API_URL}/api/notifications/${notif.id}/decide`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ action }),
+      });
+
+      if (!res.ok) {
+        // Direct Supabase fallback if backend route isn't added yet
+        const fallbackStatus =
+          action === 'auto' ? 'approved' : action === 'manual' ? 'manual_applying' : 'rejected';
+        await supabase
+          .from('notifications')
+          .update({ is_read: true, decision: action })
+          .eq('id', notif.id);
+        if (notif.application_id) {
+          await supabase
+            .from('applications')
+            .update({ status: fallbackStatus, apply_mode: action })
+            .eq('id', notif.application_id);
+        }
+      }
+
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notif.id ? { ...n, is_read: true, decision: action } : n))
+      );
+
+      if (user) await loadAllData(user.id);
+
+      if (action === 'auto') {
+        setBanner({
+          type: 'success',
+          text: `Queued for Auto-Apply: ${notif.job_title} at ${notif.company_name}.`,
+        });
+      } else if (action === 'manual') {
+        const matchedApp = applications.find((a) => a.id === notif.application_id);
+        if (matchedApp) {
+          setQuickApplyApp({ ...matchedApp, status: 'manual_applying', apply_mode: 'manual' });
+        }
+        setActiveTab('kanban');
+        setBanner({
+          type: 'info',
+          text: `Moved to Manual Applying. Use the Quick-Apply Drawer to submit and track status.`,
+        });
+      }
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message || 'Could not process decision.' });
+    }
+  };
+
+  // 2. Analyze & Tailor Job
+  const handleAnalyzeJob = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!jobTitle.trim() || !jobCompany.trim() || !jobDescription.trim()) return;
+    setAnalyzing(true);
+    setBanner(null);
+
+    try {
+      const res = await fetch(`${API_URL}/api/jobs/analyze`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          title: jobTitle.trim(),
+          company: jobCompany.trim(),
+          location: jobLocation.trim() || 'Remote / Hybrid',
+          job_url: jobUrl.trim(),
+          description: jobDescription.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Job analysis failed');
+
+      setLatestAnalysis(data);
+
+      // Ensure an in-app notification card is also created for immediate decision tracking
+      if (user) {
+        const appId = data.application_id || data.id || null;
+        const score = data.match_score ?? data.analysis?.match_score ?? 80;
+        const missing = data.missing_skills ?? data.analysis?.missing_skills ?? [];
+        const edits =
+          missing.length > 0
+            ? missing.map((s: string) => `Highlight or add project evidence for: ${s}`)
+            : ['Resume keywords align closely with this job description.'];
+
+        await supabase.from('notifications').insert({
+          user_id: user.id,
+          application_id: appId,
+          company_name: jobCompany.trim(),
+          job_title: jobTitle.trim(),
+          match_score: score,
+          hire_chance: score >= 82 ? 'High' : score >= 68 ? 'Medium' : 'Low',
+          chance_reason:
+            score >= 82
+              ? 'Strong alignment across core technical skills and domain keywords.'
+              : 'Good baseline fit; emphasizing missing keywords will boost shortlisting odds.',
+          resume_edits: edits,
+          referral_leads: [
+            {
+              role: `Recruiter / Talent Acquisition at ${jobCompany.trim()}`,
+              linkedin_search: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(
+                `${jobCompany.trim()} recruiter`
+              )}`,
+            },
+            {
+              role: `${jobTitle.trim()} peers at ${jobCompany.trim()}`,
+              linkedin_search: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(
+                `${jobCompany.trim()} ${jobTitle.trim()}`
+              )}`,
+            },
+          ],
+        });
+
+        await supabase.from('companies').upsert(
+          {
+            user_id: user.id,
+            name: jobCompany.trim(),
+            status: 'watching',
+          },
+          { onConflict: 'user_id,name' }
+        );
+
+        await loadAllData(user.id);
+      }
+
+      setBanner({
+        type: 'success',
+        text: 'AI match complete! Tailored PDF generated and added to your Notification Center & Board.',
+      });
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message || 'Error analyzing job' });
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  // 3. Kanban Status Change (Direct Supabase update)
+  const handleStatusChange = async (appId: string, newStatus: string) => {
+    const updatePayload: Record<string, any> = { status: newStatus };
+    if (newStatus === 'applied') {
+      updatePayload.applied_at = new Date().toISOString();
+    }
+
+    const { error } = await supabase.from('applications').update(updatePayload).eq('id', appId);
+    if (error) {
+      setBanner({ type: 'error', text: `Could not update status: ${error.message}` });
+      return;
+    }
+
+    setApplications((prev) =>
+      prev.map((a) => (a.id === appId ? { ...a, ...updatePayload } : a))
+    );
+    if (quickApplyApp?.id === appId) {
+      setQuickApplyApp((prev) => (prev ? { ...prev, ...updatePayload } : null));
+    }
+  };
+
+  // 4. Open Tailored PDF or Download Canva .DOCX
+  const handleOpenTailoredPdf = async (app: ApplicationItem) => {
+    if (!app.tailored_resume_path) {
+      setBanner({ type: 'error', text: 'No tailored PDF path found for this card yet.' });
+      return;
+    }
+    const { data, error } = await supabase.storage
+      .from('resumes')
+      .createSignedUrl(app.tailored_resume_path, 3600);
+    if (error || !data?.signedUrl) {
+      setBanner({ type: 'error', text: 'Could not generate PDF download link.' });
+      return;
+    }
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleDownloadCanvaDocx = async (appId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/applications/${appId}/export-docx`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error('Add the /export-docx route in backend/main.py to export DOCX.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tailored_resume_${appId.slice(0, 8)}.docx`;
+      a.click();
+      URL.revokeObjectURL(url); window.open('https://www.canva.com/create/resumes/', '_blank', 'noopener,noreferrer');
+      setBanner({
+        type: 'success',
+        text: 'Downloaded editable .DOCX — upload it to Canva, Google Docs, or Word to customize.',
+      });
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleCustomPdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !uploadingCustomForAppId) return;
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch(
+        `${API_URL}/api/applications/${uploadingCustomForAppId}/upload-custom-pdf`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        }
+      );
+      if (!res.ok) throw new Error('Custom PDF upload failed.');
+      if (user) await loadAllData(user.id);
+      setBanner({
+        type: 'success',
+        text: 'Custom edited PDF attached to this application!',
+      });
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message });
+    } finally {
+      setUploadingCustomForAppId(null);
+      e.target.value = '';
+    }
+  };
+
+  // 5. Company Board & Referral Outreach
+  const handleAddCompany = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !newCompanyName.trim()) return;
+    const { error } = await supabase.from('companies').upsert(
+      {
+        user_id: user.id,
+        name: newCompanyName.trim(),
+        industry: newCompanyIndustry.trim() || null,
+        careers_url: newCompanyCareers.trim() || null,
+        notes: newCompanyNotes.trim() || null,
+        status: 'watching',
+      },
+      { onConflict: 'user_id,name' }
+    );
+    if (error) {
+      setBanner({ type: 'error', text: error.message });
+      return;
+    }
+    setNewCompanyName('');
+    setNewCompanyIndustry('');
+    setNewCompanyCareers('');
+    setNewCompanyNotes('');
+    await loadAllData(user.id);
+    setBanner({ type: 'success', text: 'Company saved to your Company Intelligence Board.' });
+  };
+
+  const handleGenerateReferral = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!refCompany.trim() || !refRole.trim()) return;
+    setGeneratingRef(true);
+    try {
+      const res = await fetch(`${API_URL}/api/referrals/generate`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ company: refCompany.trim(), role: refRole.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Could not generate referral outreach');
+      setRefResult(data);
+
+      if (user) {
+        await supabase.from('referral_contacts').insert({
+          user_id: user.id,
+          company_name: refCompany.trim(),
+          role_title: `${refRole.trim()} / Recruiter`,
+          linkedin_url:
+            data.recruiter_search_url ||
+            `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(
+              `${refCompany.trim()} recruiter`
+            )}`,
+          outreach_message: data.connection_note || data.direct_message || '',
+          status: 'suggested',
+        });
+        await loadAllData(user.id);
+      }
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message });
+    } finally {
+      setGeneratingRef(false);
+    }
+  };
+
+  // 6. Company Reviews & Market Salary Insights
+  const handleFetchCompanyInsights = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!insightCompany.trim()) return;
+    setLoadingInsights(true);
+    try {
+      const res = await fetch(`${API_URL}/api/companies/insights`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          company: insightCompany.trim(),
+          role: insightRole.trim() || 'Specialist / Engineer',
+          location: insightLocation.trim() || 'India',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Could not fetch company insights');
+      setInsightData(data);
+      if (user) await loadAllData(user.id);
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message });
+    } finally {
+      setLoadingInsights(false);
+    }
+  };
+
+  // 7. Built-In Interview Calendar
+  const handleScheduleInterview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !intCompany.trim() || !intDateTime) return;
+    setSavingInterview(true);
+    const { error } = await supabase.from('interviews').insert({
+      user_id: user.id,
+      company_name: intCompany.trim(),
+      job_title: intRole.trim() || 'Role',
+      round_name: intRound.trim() || 'Interview Round',
+      scheduled_at: new Date(intDateTime).toISOString(),
+      duration_minutes: Number(intDuration) || 45,
+      meeting_link: intLink.trim() || null,
+      interviewer_names: intInterviewers.trim() || null,
+      prep_notes: intNotes.trim() || null,
+      status: 'scheduled',
+    });
+    setSavingInterview(false);
+    if (error) {
+      setBanner({ type: 'error', text: error.message });
+      return;
+    }
+    setIntCompany('');
+    setIntRole('');
+    setIntDateTime('');
+    setIntLink('');
+    setIntInterviewers('');
+    setIntNotes('');
+    await loadAllData(user.id);
+    setBanner({ type: 'success', text: 'Interview scheduled on your in-app calendar!' });
+  };
+
+  const handleDownloadIcs = (item: InterviewItem) => {
+    const start = new Date(item.scheduled_at);
+    const end = new Date(start.getTime() + (item.duration_minutes || 45) * 60000);
+    const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//CareerAgent//Calendar//EN',
+      'BEGIN:VEVENT',
+      `UID:${item.id}@careeragent`,
+      `DTSTAMP:${fmt(new Date())}`,
+      `DTSTART:${fmt(start)}`,
+      `DTEND:${fmt(end)}`,
+      `SUMMARY:${item.round_name} - ${item.company_name} (${item.job_title})`,
+      `DESCRIPTION:Meeting Link: ${item.meeting_link || 'TBD'}\\nInterviewers: ${
+        item.interviewer_names || 'TBD'
+      }\\nNotes: ${item.prep_notes || ''}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${item.company_name.replace(/\s+/g, '_')}_interview.ics`;
+    a.click();
+    URL.revokeObjectURL(url); window.open('https://www.canva.com/create/resumes/', '_blank', 'noopener,noreferrer');
+  };
+
+  // 8. Multi-AI Interview Prep (Gemini + ChatGPT + Claude)
+  const handleSelectPrepJob = (appId: string) => {
+    setPrepAppId(appId);
+    const found = applications.find((a) => a.id === appId);
+    if (found?.jobs) {
+      setPrepCompany(found.jobs.company);
+      setPrepRole(found.jobs.title);
+      setPrepDescription(found.jobs.description || '');
+    }
+  };
+
+  const handleGenerateInterviewPrep = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!prepCompany.trim() || !prepRole.trim()) return;
+    setLoadingPrep(true);
+    try {
+      const res = await fetch(`${API_URL}/api/interviews/prep`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          company: prepCompany.trim(),
+          role: prepRole.trim(),
+          description: prepDescription.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Could not generate interview prep');
+      setPrepData(data);
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message });
+    } finally {
+      setLoadingPrep(false);
+    }
+  };
+
+  const externalAiUrls = useMemo(() => {
+    const prompt = `Act as a senior hiring manager at ${prepCompany || 'the target company'} interviewing me for ${
+      prepRole || 'this role'
+    }. Ask me one realistic technical or scenario question at a time, critique my answer, and help me bridge skill gaps.\n\nJob Details:\n${prepDescription.slice(
+      0,
+      1200
+    )}`;
+    const q = encodeURIComponent(prompt);
+    return {
+      chatgpt: prepData?.ai_launchers?.chatgpt_url || `https://chatgpt.com/?q=${q}`,
+      claude: prepData?.ai_launchers?.claude_url || `https://claude.ai/new?q=${q}`,
+    };
+  }, [prepCompany, prepRole, prepDescription, prepData]);
+
+  // 9. Resume Upload & Profile Save
+  const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingResume(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch(`${API_URL}/api/resumes/upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Resume upload failed');
+      if (user) await loadAllData(user.id);
+      setBanner({ type: 'success', text: `Uploaded "${file.name}" as your primary resume.` });
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message });
+    } finally {
+      setUploadingResume(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setSavingProfile(true);
+    const companiesList = targetCompaniesInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        full_name: fullName.trim() || null,
+        target_companies: companiesList,
+        phone: phone.trim() || null,
+        linkedin_url: linkedinUrl.trim() || null,
+        current_location: currentLocation.trim() || null,
+        notice_period: noticePeriod.trim() || null,
+        expected_salary: expectedSalary.trim() || null,
+        min_notify_score: Number(minNotifyScore) || 70,
+      })
+      .eq('id', user.id);
+
+    setSavingProfile(false);
+    if (error) {
+      setBanner({ type: 'error', text: error.message });
+      return;
+    }
+    setBanner({ type: 'success', text: 'Profile & auto-apply settings saved.' });
+  };
+
+
+  // 10. Trigger Integrated Job Portal Scan & Auto-Apply Queue
+  const handleRunJobDiscovery = async () => {
+    setDiscoveringJobs(true);
+    setBanner(null);
+    try {
+      const res = await fetch(`${API_URL}/api/jobs/discover`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ companies: discoverCompanies || targetCompaniesInput }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Job portal scan failed');
+      if (user) await loadAllData(user.id);
+      setBanner({
+        type: 'success',
+        text: `Scanned ${data.scanned} live ATS postings and added ${data.matched} new match(es) to Job Alerts!`,
+      });
+      if (data.matched > 0) setActiveTab('notifications');
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message });
+    } finally {
+      setDiscoveringJobs(false);
+    }
+  };
+
+  const handleTriggerAutoQueue = async () => {
+    setRunningAutoQueue(true);
+    try {
+      const res = await fetch(`${API_URL}/api/applications/run-auto-apply`, {
+        method: 'POST',
+        headers: authHeaders(),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Could not process auto-apply queue');
+      if (user) await loadAllData(user.id);
+      setBanner({ type: 'info', text: data.message });
+    } catch (err: any) {
+      setBanner({ type: 'error', text: err.message });
+    } finally {
+      setRunningAutoQueue(false);
+    }
+  };
+
+  // Calendar grid helpers
+  const calendarDays = useMemo(() => {
+    if (!calMonth) return [];
+    if (!calMonth) return [];
+    const year = calMonth.getFullYear();
+    const month = calMonth.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells: Array<number | null> = Array(firstDay).fill(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+    return cells;
+  }, [calMonth]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-700">
+        <p className="text-base font-medium">Loading Career Agent workspace...</p>
+      </div>
+    );
+  }
+
+  const navItems: Array<{ key: TabKey; label: string; shortLabel: string; badge?: number }> = [
+    { key: 'notifications', label: 'Job Alerts', shortLabel: 'Alerts', badge: unreadCount },
+    { key: 'kanban', label: 'Application Board', shortLabel: 'Board', badge: applications.length },
+    { key: 'analyze', label: 'Analyze & Tailor', shortLabel: 'Analyze' },
+    { key: 'companies', label: 'Company Board', shortLabel: 'Companies', badge: companies.length },
+    { key: 'insights', label: 'Reviews & Salary', shortLabel: 'Salary' },
+    { key: 'calendar', label: 'Interview Calendar', shortLabel: 'Calendar', badge: interviews.length },
+    { key: 'prep', label: 'AI Interview Prep', shortLabel: 'Prep' },
+    { key: 'integrations', label: 'Connected Apps', shortLabel: 'Apps', badge: 11 },
+    { key: 'settings', label: 'Resume & Profile', shortLabel: 'Profile' },
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col md:flex-row pb-20 md:pb-0">
+      {/* Hidden input for uploading custom Canva/Word edited PDFs */}
+      <input
+        ref={customPdfInputRef}
+        type="file"
+        accept="application/pdf"
+        className="hidden"
+        onChange={handleCustomPdfUpload}
+      />
+
+      {/* Desktop Sidebar */}
+      <aside
+        aria-label="Primary Navigation"
+        className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-white border-r border-slate-200 px-4 py-5"
+      >
+        <div className="flex items-center gap-3 px-2 mb-6">
+          <div className="h-9 w-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold">
+            CA
+          </div>
+          <div className="min-w-0">
+            <p className="font-bold text-slate-900 truncate">Career Agent</p>
+            <p className="text-xs text-slate-500 truncate">{user?.email}</p>
+          </div>
+        </div>
+
+        <nav className="flex-1 space-y-1">
+          {navItems.map((item) => {
+            const active = activeTab === item.key;
+            return (
+              <button
+                key={item.key}
+                onClick={() => setActiveTab(item.key)}
+                aria-current={active ? 'page' : undefined}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  active
+                    ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <span>{item.label}</span>
+                {typeof item.badge === 'number' && item.badge > 0 && (
+                  <span
+                    className={`px-2 py-0.5 text-xs rounded-full ${
+                      item.key === 'notifications' && unreadCount > 0
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <button
+          onClick={async () => {
+            await supabase.auth.signOut();
+            router.push('/login');
+          }}
+          className="mt-4 w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        >
+          Sign Out
+        </button>
+      </aside>
+
+      {/* Mobile Top Header */}
+      <header className="md:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-8 w-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-sm">
+            CA
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-base font-bold text-slate-900 truncate">Career Agent</h1>
+            <p className="text-xs text-slate-500 truncate">{user?.email}</p>
+          </div>
+        </div>
+        <button
+          onClick={() => setActiveTab('notifications')}
+          aria-label="Open Job Alerts"
+          className="relative px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-sm font-semibold min-h-[44px]"
+        >
+          Alerts
+          {unreadCount > 0 && (
+            <span className="ml-1.5 px-1.5 py-0.5 text-xs rounded-full bg-rose-600 text-white">
+              {unreadCount}
+            </span>
+          )}
+        </button>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="flex-1 md:pl-64">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+          {/* Status Banner */}
+          {banner && (
+            <div
+              role="status"
+              className={`p-4 rounded-xl border flex items-center justify-between gap-4 text-sm ${
+                banner.type === 'error'
+                  ? 'bg-rose-50 border-rose-200 text-rose-800'
+                  : banner.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-indigo-50 border-indigo-200 text-indigo-800'
+              }`}
+            >
+              <span>{banner.text}</span>
+              <button
+                onClick={() => setBanner(null)}
+                className="font-semibold underline shrink-0 px-2 py-1"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* TAB 1: LIVE JOB ALERTS & DECISION CENTER */}
+          {activeTab === 'notifications' && (
+            <section aria-labelledby="alerts-heading" className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <h2 id="alerts-heading" className="text-xl font-bold text-slate-900">
+                    Job Alerts &amp; Application Decisions
+                  </h2>
+                  <p className="text-sm text-slate-600">
+                    Review match score, hiring probability, resume improvements, and referral leads before choosing Auto or Manual apply.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setActiveTab('analyze')}
+                  className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 min-h-[44px]"
+                >
+                  + Analyze New Job
+                </button>
+              </div>
+
+              {notifications.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
+                  <p className="text-base font-semibold text-slate-800">No job alerts yet</p>
+                  <p className="text-sm text-slate-600 max-w-md mx-auto">
+                    Analyze a job posting or run automated discovery to receive live match scores, resume recommendations, and referral leads here.
+                  </p>
+                  <button
+                    onClick={() => setActiveTab('analyze')}
+                    className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold"
+                  >
+                    Analyze a Job Now
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {notifications.map((notif) => (
+                    <article
+                      key={notif.id}
+                      className={`bg-white rounded-2xl border p-5 shadow-sm flex flex-col justify-between gap-4 ${
+                        notif.decision === 'pending'
+                          ? 'border-indigo-300 ring-1 ring-indigo-100'
+                          : 'border-slate-200'
+                      }`}
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <h3 className="text-lg font-bold text-slate-900">{notif.job_title}</h3>
+                            <p className="text-sm font-medium text-slate-600">{notif.company_name}</p>
+                          </div>
+                          <div className="flex flex-col items-end gap-1 shrink-0">
+                            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
+                              {notif.match_score ?? 0}% Match
+                            </span>
+                            {notif.hire_chance && (
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                  notif.hire_chance === 'High'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : notif.hire_chance === 'Medium'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-slate-100 text-slate-700'
+                                }`}
+                              >
+                                {notif.hire_chance} Chance
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {notif.chance_reason && (
+                          <p className="text-sm text-slate-700 bg-slate-50 p-3 rounded-xl">
+                            {notif.chance_reason}
+                          </p>
+                        )}
+
+                        {/* Resume Edits Needed */}
+                        {Array.isArray(notif.resume_edits) && notif.resume_edits.length > 0 && (
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">
+                              Resume Adjustments Recommended
+                            </p>
+                            <ul className="list-disc list-inside text-sm text-slate-700 space-y-1">
+                              {notif.resume_edits.map((edit, idx) => (
+                                <li key={idx}>{edit}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {/* Company Referral Leads */}
+                        {Array.isArray(notif.referral_leads) && notif.referral_leads.length > 0 && (
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1.5">
+                              Company Referral Leads
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {notif.referral_leads.map((lead, idx) => (
+                                <a
+                                  key={idx}
+                                  href={
+                                    lead.linkedin_search ||
+                                    `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(
+                                      notif.company_name
+                                    )}`
+                                  }
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center px-3 py-1.5 rounded-lg bg-sky-50 text-sky-800 text-xs font-semibold hover:bg-sky-100"
+                                >
+                                  Find {lead.role || 'Referrer'} on LinkedIn ↗
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Decision Action Buttons */}
+                      <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                        <button
+                          onClick={() => handleNotificationDecision(notif, 'auto')}
+                          className="flex-1 min-w-[140px] px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 min-h-[44px]"
+                        >
+                          Apply Automatically
+                        </button>
+                        <button
+                          onClick={() => handleNotificationDecision(notif, 'manual')}
+                          className="flex-1 min-w-[140px] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 min-h-[44px]"
+                        >
+                          Apply Manually
+                        </button>
+                        {notif.decision !== 'pending' && (
+                          <span className="w-full text-xs text-slate-500 font-medium">
+                            Decision recorded: <strong className="uppercase">{notif.decision}</strong>
+                          </span>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* TAB 2: KANBAN APPLICATION BOARD */}
+          {activeTab === 'kanban' && (
+            <section aria-labelledby="kanban-heading" className="space-y-4">
+              <div>
+                <h2 id="kanban-heading" className="text-xl font-bold text-slate-900">
+                  End-to-End Application Board
+                </h2>
+                <p className="text-sm text-slate-600">
+                  Track both Auto-Applied and Manual applications, export to Canva (.DOCX), upload custom PDFs, or launch Quick-Apply.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                {KANBAN_STAGES.map((stage) => {
+                  const cards = applications.filter((a) => a.status === stage.key);
+                  return (
+                    <div
+                      key={stage.key}
+                      className="bg-slate-100/80 rounded-2xl border border-slate-200 p-3.5 flex flex-col gap-3 min-h-[260px]"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${stage.badge}`}>
+                          {stage.label}
+                        </span>
+                        <span className="text-xs font-bold text-slate-600">{cards.length}</span>
+                      </div>
+
+                      {cards.length === 0 ? (
+                        <p className="text-xs text-slate-400 text-center my-auto py-8">
+                          No jobs in this stage
+                        </p>
+                      ) : (
+                        cards.map((app) => (
+                          <div
+                            key={app.id}
+                            className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-2.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <h3 className="text-sm font-bold text-slate-900 leading-snug">
+                                  {app.jobs?.title || 'Role'}
+                                </h3>
+                                <p className="text-xs font-medium text-slate-600">
+                                  {app.jobs?.company || 'Company'}
+                                </p>
+                              </div>
+                              {typeof app.match_score === 'number' && (
+                                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 shrink-0">
+                                  {app.match_score}%
+                                </span>
+                              )}
+                            </div>
+
+                            {app.apply_mode && (
+                              <span className="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 uppercase">
+                                Mode: {app.apply_mode}
+                              </span>
+                            )}
+
+                            {/* Resume & Canva Tools */}
+                            <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                              <button
+                                onClick={() => handleOpenTailoredPdf(app)}
+                                className="text-indigo-600 hover:underline"
+                              >
+                                Tailored PDF
+                              </button>
+                              <button
+                                onClick={() => handleDownloadCanvaDocx(app.id)}
+                                className="text-emerald-700 hover:underline"
+                              >
+                                Canva DOCX
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setUploadingCustomForAppId(app.id);
+                                  customPdfInputRef.current?.click();
+                                }}
+                                className="text-slate-700 hover:underline"
+                              >
+                                Replace PDF
+                              </button>
+                              {app.jobs?.job_url && (
+                                <a
+                                  href={app.jobs.job_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-sky-700 hover:underline"
+                                >
+                                  Job Link ↗
+                                </a>
+                              )}
+                            </div>
+
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => setQuickApplyApp(app)}
+                                className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-800"
+                              >
+                                Quick-Apply Helper
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setIntCompany(app.jobs?.company || '');
+                                  setIntRole(app.jobs?.title || '');
+                                  setActiveTab('calendar');
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-700"
+                              >
+                                + Interview
+                              </button>
+                            </div>
+
+                            <label className="block">
+                              <span className="sr-only">Move application status</span>
+                              <select
+                                value={app.status}
+                                onChange={(e) => handleStatusChange(app.id, e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-800"
+                              >
+                                {KANBAN_STAGES.map((s) => (
+                                  <option key={s.key} value={s.key}>
+                                    Move to: {s.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* TAB 3: ANALYZE & TAILOR */}
+          {activeTab === 'analyze' && (
+            <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <form
+                onSubmit={handleAnalyzeJob}
+                className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm"
+              >
+                <h2 className="text-lg font-bold text-slate-900">Analyze &amp; Tailor Resume</h2>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1">Job Title *</label>
+                  <input
+                    required
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    placeholder="e.g. Statistical Programmer I"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1">Company *</label>
+                    <input
+                      required
+                      value={jobCompany}
+                      onChange={(e) => setJobCompany(e.target.value)}
+                      placeholder="e.g. IQVIA"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1">Location</label>
+                    <input
+                      value={jobLocation}
+                      onChange={(e) => setJobLocation(e.target.value)}
+                      placeholder="e.g. Chennai / Bengaluru / Remote"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1">Job Posting URL</label>
+                  <input
+                    value={jobUrl}
+                    onChange={(e) => setJobUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1">
+                    Job Description *
+                  </label>
+                  <textarea
+                    required
+                    rows={6}
+                    value={jobDescription}
+                    onChange={(e) => setJobDescription(e.target.value)}
+                    placeholder="Paste the full job description here..."
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={analyzing}
+                  className="w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-50 min-h-[48px]"
+                >
+                  {analyzing ? 'Scoring & Generating Tailored PDF...' : 'Run AI Match & Trigger Alert'}
+                </button>
+              </form>
+
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                <h2 className="text-lg font-bold text-slate-900">AI Match &amp; Gap Report</h2>
+                {!latestAnalysis ? (
+                  <p className="text-sm text-slate-500">
+                    Submit a job description on the left to generate a match score, skill gap breakdown, tailored summary, and instant notification card.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between bg-indigo-50 p-4 rounded-xl">
+                      <span className="font-semibold text-indigo-950">Profile Match Score</span>
+                      <span className="text-2xl font-extrabold text-indigo-700">
+                        {latestAnalysis.match_score ?? latestAnalysis.analysis?.match_score}%
+                      </span>
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold uppercase text-slate-500 mb-1">Tailored Summary</p>
+                      <p className="text-sm text-slate-800 bg-slate-50 p-3 rounded-xl">
+                        {latestAnalysis.tailored_summary || latestAnalysis.analysis?.tailored_summary}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold uppercase text-slate-500 mb-1">Missing Keywords</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(latestAnalysis.missing_skills || latestAnalysis.analysis?.missing_skills || []).map(
+                          (skill: string, i: number) => (
+                            <span
+                              key={i}
+                              className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900"
+                            >
+                              {skill}
+                            </span>
+                          )
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('notifications')}
+                      className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold"
+                    >
+                      Open in Job Alerts to Choose Auto or Manual Apply →
+                    </button>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* TAB 4: COMPANY INTELLIGENCE BOARD & REFERRALS */}
+          {activeTab === 'companies' && (
+            <section className="space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Add Company to Board */}
+                <form
+                  onSubmit={handleAddCompany}
+                  className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3 shadow-sm"
+                >
+                  <h2 className="text-lg font-bold text-slate-900">Add Company to Intelligence Board</h2>
+                  <input
+                    required
+                    value={newCompanyName}
+                    onChange={(e) => setNewCompanyName(e.target.value)}
+                    placeholder="Company Name (e.g. Parexel, Fortrea, ICON)"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      value={newCompanyIndustry}
+                      onChange={(e) => setNewCompanyIndustry(e.target.value)}
+                      placeholder="Domain (e.g. Clinical CRO)"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                    />
+                    <input
+                      value={newCompanyCareers}
+                      onChange={(e) => setNewCompanyCareers(e.target.value)}
+                      placeholder="Careers Page URL"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={newCompanyNotes}
+                    onChange={(e) => setNewCompanyNotes(e.target.value)}
+                    placeholder="Notes, tech stack, recruiter names..."
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 min-h-[44px]"
+                  >
+                    Save Company
+                  </button>
+                </form>
+
+                {/* Find Referral Profiles & Draft Outreach */}
+                <form
+                  onSubmit={handleGenerateReferral}
+                  className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3 shadow-sm"
+                >
+                  <h2 className="text-lg font-bold text-slate-900">Find Referrals &amp; Draft Outreach</h2>
+                  <input
+                    required
+                    value={refCompany}
+                    onChange={(e) => setRefCompany(e.target.value)}
+                    placeholder="Single Company Name (e.g. IQVIA)"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                  <input
+                    required
+                    value={refRole}
+                    onChange={(e) => setRefRole(e.target.value)}
+                    placeholder="Target Role (e.g. Clinical SAS Programmer)"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                  <button
+                    type="submit"
+                    disabled={generatingRef}
+                    className="w-full py-2.5 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800 min-h-[44px]"
+                  >
+                    {generatingRef ? 'Generating Outreach...' : 'Generate Referral Note & LinkedIn Search'}
+                  </button>
+                  {refResult && (
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-sm">
+                      <p className="font-semibold text-slate-800">Connection Note:</p>
+                      <p className="text-slate-700">{refResult.connection_note}</p>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => copyText(refResult.connection_note || '')}
+                          className="px-3 py-1.5 rounded-lg bg-indigo-100 text-indigo-800 text-xs font-semibold"
+                        >
+                          Copy Note
+                        </button>
+                        {refResult.recruiter_search_url && (
+                          <a
+                            href={refResult.recruiter_search_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-1.5 rounded-lg bg-sky-100 text-sky-800 text-xs font-semibold"
+                          >
+                            Open Recruiter Profiles ↗
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </form>
+              </div>
+
+              {/* Tracked Companies Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {companies.map((comp) => {
+                  const compContacts = contacts.filter(
+                    (c) => c.company_name.toLowerCase() === comp.name.toLowerCase()
+                  );
+                  return (
+                    <div
+                      key={comp.id}
+                      className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <h3 className="text-base font-bold text-slate-900">{comp.name}</h3>
+                          <p className="text-xs text-slate-500">{comp.industry || 'Target Organization'}</p>
+                        </div>
+                        <button
+                          onClick={() => {
+                            setInsightCompany(comp.name);
+                            setActiveTab('insights');
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold"
+                        >
+                          Reviews &amp; Salary
+                        </button>
+                      </div>
+                      {comp.rating_summary && (
+                        <p className="text-xs text-slate-600 line-clamp-3">{comp.rating_summary}</p>
+                      )}
+                      {comp.notes && (
+                        <p className="text-xs bg-slate-50 p-2.5 rounded-lg text-slate-700">{comp.notes}</p>
+                      )}
+                      <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2 text-xs font-semibold">
+                        <a
+                          href={`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(
+                            `${comp.name} recruiter`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sky-700 hover:underline"
+                        >
+                          LinkedIn People ({compContacts.length} saved) ↗
+                        </a>
+                        {comp.careers_url && (
+                          <a
+                            href={comp.careers_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-indigo-600 hover:underline"
+                          >
+                            Careers Portal ↗
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* TAB 5: COMPANY REVIEWS & MARKET SALARY */}
+          {activeTab === 'insights' && (
+            <section className="space-y-6">
+              <form
+                onSubmit={handleFetchCompanyInsights}
+                className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
+              >
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1">Company *</label>
+                  <input
+                    required
+                    value={insightCompany}
+                    onChange={(e) => setInsightCompany(e.target.value)}
+                    placeholder="e.g. IQVIA"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1">Target Role</label>
+                  <input
+                    value={insightRole}
+                    onChange={(e) => setInsightRole(e.target.value)}
+                    placeholder="e.g. Statistical Programmer"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1">Market / City</label>
+                  <input
+                    value={insightLocation}
+                    onChange={(e) => setInsightLocation(e.target.value)}
+                    placeholder="e.g. Chennai / Bengaluru"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loadingInsights}
+                  className="py-2.5 px-4 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 min-h-[46px]"
+                >
+                  {loadingInsights ? 'Analyzing Market...' : 'Check Reviews & Salary'}
+                </button>
+              </form>
+
+              {insightData && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-lg font-bold text-slate-900">
+                        Culture &amp; Employee Review Summary
+                      </h3>
+                      <div className="flex gap-2">
+                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                          Rating: {insightData.work_culture_rating}
+                        </span>
+                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                          Difficulty: {insightData.interview_difficulty}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-sm text-slate-700">{insightData.overview}</p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="bg-emerald-50/70 p-4 rounded-xl">
+                        <p className="text-xs font-bold uppercase text-emerald-800 mb-2">Common Pros</p>
+                        <ul className="list-disc list-inside text-sm text-slate-800 space-y-1">
+                          {(insightData.pros || []).map((p: string, i: number) => (
+                            <li key={i}>{p}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="bg-rose-50/70 p-4 rounded-xl">
+                        <p className="text-xs font-bold uppercase text-rose-800 mb-2">Common Cons</p>
+                        <ul className="list-disc list-inside text-sm text-slate-800 space-y-1">
+                          {(insightData.cons || []).map((c: string, i: number) => (
+                            <li key={i}>{c}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    {insightData.external_links && (
+                      <div className="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+                        <a
+                          href={insightData.external_links.ambitionbox}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
+                        >
+                          Verify on AmbitionBox ↗
+                        </a>
+                        <a
+                          href={insightData.external_links.glassdoor}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
+                        >
+                          Verify on Glassdoor ↗
+                        </a>
+                        <a
+                          href={insightData.external_links.levels_fyi}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
+                        >
+                          Verify on Levels.fyi ↗
+                        </a>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                    <h3 className="text-lg font-bold text-slate-900">Market Salary Benchmarks</h3>
+                    <div className="space-y-3 text-sm">
+                      <div className="p-3 rounded-xl bg-slate-50">
+                        <p className="text-xs text-slate-500 font-semibold">Entry Level</p>
+                        <p className="text-base font-bold text-slate-900">
+                          {insightData.salary_estimate?.entry_level}
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-xl bg-indigo-50">
+                        <p className="text-xs text-indigo-700 font-semibold">Mid Level</p>
+                        <p className="text-base font-bold text-indigo-950">
+                          {insightData.salary_estimate?.mid_level}
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50">
+                        <p className="text-xs text-slate-500 font-semibold">Senior Level</p>
+                        <p className="text-base font-bold text-slate-900">
+                          {insightData.salary_estimate?.senior_level}
+                        </p>
+                      </div>
+                      <p className="text-xs text-slate-500">{insightData.salary_estimate?.notes}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* TAB 6: BUILT-IN INTERVIEW CALENDAR */}
+          {activeTab === 'calendar' && (
+            <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Schedule Form */}
+              <form
+                onSubmit={handleScheduleInterview}
+                className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3 shadow-sm"
+              >
+                <h2 className="text-lg font-bold text-slate-900">Schedule Interview Round</h2>
+                <input
+                  required
+                  value={intCompany}
+                  onChange={(e) => setIntCompany(e.target.value)}
+                  placeholder="Company *"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                />
+                <input
+                  value={intRole}
+                  onChange={(e) => setIntRole(e.target.value)}
+                  placeholder="Job Title"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                />
+                <input
+                  required
+                  value={intRound}
+                  onChange={(e) => setIntRound(e.target.value)}
+                  placeholder="Round (e.g. Technical SAS Round)"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    required
+                    type="datetime-local"
+                    value={intDateTime}
+                    onChange={(e) => setIntDateTime(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                  />
+                  <input
+                    type="number"
+                    min={15}
+                    max={240}
+                    value={intDuration}
+                    onChange={(e) => setIntDuration(Number(e.target.value))}
+                    placeholder="Mins"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base"
+                  />
+                </div>
+                <input
+                  value={intLink}
+                  onChange={(e) => setIntLink(e.target.value)}
+                  placeholder="Meeting Link (Zoom / Teams / Meet)"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                />
+                <input
+                  value={intInterviewers}
+                  onChange={(e) => setIntInterviewers(e.target.value)}
+                  placeholder="Interviewer Name(s)"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                />
+                <textarea
+                  rows={2}
+                  value={intNotes}
+                  onChange={(e) => setIntNotes(e.target.value)}
+                  placeholder="Topics to revise..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                />
+                <button
+                  type="submit"
+                  disabled={savingInterview}
+                  className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 min-h-[44px]"
+                >
+                  {savingInterview ? 'Saving...' : 'Add to Interview Calendar'}
+                </button>
+              </form>
+
+              {/* Monthly Visual Grid + Upcoming Agenda */}
+              <div className="lg:col-span-2 space-y-6">
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-bold text-slate-900">
+                      {calMonth ? calMonth.toLocaleString('default', { month: 'long', year: 'numeric' }) : 'Interview Calendar'}
+                    </h3>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          calMonth && setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))
+                        }
+                        className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold"
+                      >
+                        Prev
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          calMonth && setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))
+                        }
+                        className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-500 mb-2">
+                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                      <div key={d}>{d}</div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-7 gap-1">
+                    {calendarDays.map((day, idx) => {
+                      if (!day || !calMonth) return <div key={idx} className="h-16 rounded-lg bg-slate-50/50" />;
+                      const dayInterviews = interviews.filter((iv) => {
+                        const d = new Date(iv.scheduled_at);
+                        return (
+                          d.getFullYear() === calMonth.getFullYear() &&
+                          d.getMonth() === calMonth.getMonth() &&
+                          d.getDate() === day
+                        );
+                      });
+                      return (
+                        <div
+                          key={idx}
+                          className={`h-20 p-1.5 rounded-lg border text-left overflow-hidden ${
+                            dayInterviews.length > 0
+                              ? 'border-indigo-300 bg-indigo-50/60'
+                              : 'border-slate-100 bg-white'
+                          }`}
+                        >
+                          <span className="text-xs font-bold text-slate-700">{day}</span>
+                          {dayInterviews.map((iv) => (
+                            <div
+                              key={iv.id}
+                              className="mt-1 px-1 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-semibold truncate"
+                            >
+                              {iv.company_name}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Upcoming Agenda List */}
+                <div className="space-y-3">
+                  <h3 className="text-base font-bold text-slate-900">Upcoming Interviews</h3>
+                  {interviews.length === 0 ? (
+                    <p className="text-sm text-slate-500">No interviews scheduled yet.</p>
+                  ) : (
+                    interviews.map((iv) => (
+                      <div
+                        key={iv.id}
+                        className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                      >
+                        <div>
+                          <p className="font-bold text-slate-900">
+                            {iv.round_name} — {iv.company_name} ({iv.job_title})
+                          </p>
+                          <p className="text-xs text-slate-600">
+                            {new Date(iv.scheduled_at).toLocaleString()} ({iv.duration_minutes} mins)
+                          </p>
+                          {iv.prep_notes && (
+                            <p className="text-xs text-slate-500 mt-1">{iv.prep_notes}</p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {iv.meeting_link && (
+                            <a
+                              href={iv.meeting_link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold"
+                            >
+                              Join Meeting ↗
+                            </a>
+                          )}
+                          <button
+                            onClick={() => handleDownloadIcs(iv)}
+                            className="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold"
+                          >
+                            Export .ICS
+                          </button>
+                          <button
+                            onClick={() => {
+                              setPrepCompany(iv.company_name);
+                              setPrepRole(iv.job_title);
+                              setActiveTab('prep');
+                            }}
+                            className="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold"
+                          >
+                            Prep Questions
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* TAB 7: MULTI-AI INTERVIEW PREP STUDIO */}
+          {activeTab === 'prep' && (
+            <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <form
+                onSubmit={handleGenerateInterviewPrep}
+                className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm"
+              >
+                <h2 className="text-lg font-bold text-slate-900">Multi-AI Interview Coach</h2>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    Load From Tracked Application
+                  </label>
+                  <select
+                    value={prepAppId}
+                    onChange={(e) => handleSelectPrepJob(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white"
+                  >
+                    <option value="">-- Select a job or type below --</option>
+                    {applications.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.jobs?.company} — {a.jobs?.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <input
+                  required
+                  value={prepCompany}
+                  onChange={(e) => setPrepCompany(e.target.value)}
+                  placeholder="Company Name *"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                />
+                <input
+                  required
+                  value={prepRole}
+                  onChange={(e) => setPrepRole(e.target.value)}
+                  placeholder="Role Title *"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                />
+                <textarea
+                  rows={4}
+                  value={prepDescription}
+                  onChange={(e) => setPrepDescription(e.target.value)}
+                  placeholder="Paste job requirements or focus areas..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                />
+
+                <button
+                  type="submit"
+                  disabled={loadingPrep}
+                  className="w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 min-h-[46px]"
+                >
+                  {loadingPrep ? 'Generating Questions...' : 'Generate Questions in App (Gemini)'}
+                </button>
+
+                {/* Launch Interactive Mock Interview in ChatGPT or Claude */}
+                <div className="pt-3 border-t border-slate-100 space-y-2">
+                  <p className="text-xs font-bold uppercase text-slate-500">
+                    Practice Live Mock Interview With:
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <a
+                      href={externalAiUrls.chatgpt}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-center py-2.5 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+                    >
+                      Open in ChatGPT ↗
+                    </a>
+                    <a
+                      href={externalAiUrls.claude}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-center py-2.5 px-3 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700"
+                    >
+                      Open in Claude ↗
+                    </a>
+                  </div>
+                </div>
+              </form>
+
+              <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+                <h3 className="text-lg font-bold text-slate-900">Tailored Question Bank</h3>
+                {!prepData ? (
+                  <p className="text-sm text-slate-500">
+                    Generate tailored technical &amp; behavioral questions in-app, or click ChatGPT / Claude on the left to start an interactive voice/text mock interview pre-loaded with your role context.
+                  </p>
+                ) : (
+                  <div className="space-y-5">
+                    <div>
+                      <h4 className="text-sm font-bold uppercase text-indigo-700 mb-2">
+                        Technical &amp; Domain Questions
+                      </h4>
+                      <div className="space-y-3">
+                        {(prepData.technical_questions || []).map((q: any, i: number) => (
+                          <div key={i} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                            <p className="font-semibold text-sm text-slate-900">{q.question}</p>
+                            <p className="text-xs text-slate-600 mt-1">
+                              <strong>Key Points:</strong> {q.ideal_answer_points}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <h4 className="text-sm font-bold uppercase text-emerald-700 mb-2">
+                        Behavioral (STAR) Questions
+                      </h4>
+                      <div className="space-y-3">
+                        {(prepData.behavioral_questions || []).map((q: any, i: number) => (
+                          <div key={i} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                            <p className="font-semibold text-sm text-slate-900">{q.question}</p>
+                            <p className="text-xs text-slate-600 mt-1">
+                              <strong>STAR Tip:</strong> {q.star_tip}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+
+          {/* TAB 9: CONNECTED APPS & INTEGRATIONS HUB */}
+          {activeTab === 'integrations' && (
+            <section className="space-y-6">
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900">Connected Job Portals &amp; Career Apps</h2>
+                    <p className="text-sm text-slate-600">
+                      Scan live ATS job boards into your Job Alerts, launch Canva or Google Docs to polish resumes, and open pre-loaded AI interview coaches.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={handleRunJobDiscovery}
+                      disabled={discoveringJobs}
+                      className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50 min-h-[44px]"
+                    >
+                      {discoveringJobs ? 'Scanning Job Boards...' : 'Scan Job Boards Now'}
+                    </button>
+                    <button
+                      onClick={handleTriggerAutoQueue}
+                      disabled={runningAutoQueue}
+                      className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-50 min-h-[44px]"
+                    >
+                      {runningAutoQueue ? 'Processing...' : 'Process Auto-Apply Queue'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
+                  <input
+                    value={discoverCompanies}
+                    onChange={(e) => setDiscoverCompanies(e.target.value)}
+                    placeholder={`Target companies (default: ${targetCompaniesInput || 'Novotech, IQVIA, Parexel, Fortrea'})`}
+                    className="md:col-span-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                  <a
+                    href="https://www.canva.com/create/resumes/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center px-4 py-2.5 rounded-xl bg-teal-600 text-white text-sm font-bold hover:bg-teal-700"
+                  >
+                    Open Canva Resume Studio ↗
+                  </a>
+                </div>
+              </div>
+
+              {/* Group 1: Job Boards & ATS Integrations */}
+              <div className="space-y-3">
+                <h3 className="text-base font-bold text-slate-900">1. Job Boards &amp; Career Portals</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {[
+                    {
+                      name: 'Greenhouse ATS',
+                      status: 'Live API Connected',
+                      badge: 'bg-emerald-100 text-emerald-800',
+                      desc: 'Direct real-time sync of open roles from Greenhouse company boards into Job Alerts.',
+                      actionLabel: 'Scan Greenhouse Roles',
+                      onClick: handleRunJobDiscovery,
+                    },
+                    {
+                      name: 'Lever & SmartRecruiters',
+                      status: 'Live API Connected',
+                      badge: 'bg-emerald-100 text-emerald-800',
+                      desc: 'Pulls active job postings and descriptions automatically for AI fit scoring.',
+                      actionLabel: 'Scan Lever & SR',
+                      onClick: handleRunJobDiscovery,
+                    },
+                    {
+                      name: 'LinkedIn Jobs & Referrals',
+                      status: 'Quick-Apply + Referrals',
+                      badge: 'bg-sky-100 text-sky-800',
+                      desc: 'Search live openings and find recruiters/alumni at target companies in 1 tap.',
+                      href: `https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(jobTitle || 'Clinical SAS Programmer')}`,
+                    },
+                    {
+                      name: 'Naukri.com',
+                      status: 'Quick-Apply Linked',
+                      badge: 'bg-sky-100 text-sky-800',
+                      desc: 'Open matching roles on Naukri with your Tailored PDF and Quick-Apply copy fields ready.',
+                      href: `https://www.naukri.com/${(jobTitle || 'clinical-sas-programmer').toLowerCase().replace(/\s+/g, '-')}-jobs`,
+                    },
+                    {
+                      name: 'Indeed India / Global',
+                      status: 'Quick-Apply Linked',
+                      badge: 'bg-sky-100 text-sky-800',
+                      desc: 'Browse Indeed listings and clip any job description into Analyze & Tailor.',
+                      href: `https://in.indeed.com/jobs?q=${encodeURIComponent(jobTitle || 'Statistical Programmer')}`,
+                    },
+                  ].map((appItem, idx) => (
+                    <div key={idx} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-3">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="font-bold text-slate-900">{appItem.name}</h4>
+                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${appItem.badge}`}>
+                            {appItem.status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600">{appItem.desc}</p>
+                      </div>
+                      {appItem.onClick ? (
+                        <button
+                          onClick={appItem.onClick}
+                          className="w-full py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100"
+                        >
+                          {appItem.actionLabel}
+                        </button>
+                      ) : (
+                        <a
+                          href={appItem.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block text-center w-full py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold hover:bg-slate-200"
+                        >
+                          Open Portal ↗
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Group 2: Resume Editing & Document Apps */}
+              <div className="space-y-3">
+                <h3 className="text-base font-bold text-slate-900">2. Resume Editors &amp; Document Round-Trip</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-bold text-slate-900">Canva Resume Editor</h4>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-800">
+                          DOCX / PDF Sync
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600">
+                        Export any card as an editable .DOCX, drag into Canva to design, and re-upload the PDF back to the card.
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <a
+                        href="https://www.canva.com/create/resumes/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 text-center py-2 rounded-xl bg-teal-600 text-white text-xs font-bold"
+                      >
+                        Launch Canva ↗
+                      </a>
+                      {applications[0] && (
+                        <button
+                          onClick={() => handleDownloadCanvaDocx(applications[0].id)}
+                          className="flex-1 py-2 rounded-xl bg-teal-50 text-teal-800 text-xs font-bold"
+                        >
+                          Export Latest DOCX
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-bold text-slate-900">Google Docs</h4>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">
+                          DOCX Compatible
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600">
+                        Open downloaded tailored .DOCX files in Google Docs for collaborative edits and clean PDF export.
+                      </p>
+                    </div>
+                    <a
+                      href="https://docs.google.com/document/u/0/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-center w-full py-2 rounded-xl bg-blue-50 text-blue-800 text-xs font-bold"
+                    >
+                      Open Google Docs ↗
+                    </a>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-bold text-slate-900">ATS Tailored PDF Engine</h4>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                          Built-In Active
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600">
+                        Automatically builds a single-column keyword-aligned PDF for every analyzed or discovered role.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('kanban')}
+                      className="w-full py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold"
+                    >
+                      View Tailored PDFs on Board
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Group 3: AI Interview Coaches & Salary Intelligence */}
+              <div className="space-y-3">
+                <h3 className="text-base font-bold text-slate-900">3. AI Interview Coaches &amp; Market Data</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-3">
+                    <div>
+                      <h4 className="font-bold text-slate-900">ChatGPT Mock Interviewer</h4>
+                      <p className="text-xs text-slate-600 mt-1">
+                        Launches ChatGPT pre-loaded with your target job description and resume context.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('prep')}
+                      className="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+                    >
+                      Open in AI Prep Studio
+                    </button>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-3">
+                    <div>
+                      <h4 className="font-bold text-slate-900">Claude Interview Coach</h4>
+                      <p className="text-xs text-slate-600 mt-1">
+                        Launches Claude pre-prompted to run realistic technical and behavioral drills.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('prep')}
+                      className="w-full py-2 rounded-xl bg-amber-600 text-white text-xs font-bold"
+                    >
+                      Open in AI Prep Studio
+                    </button>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-3">
+                    <div>
+                      <h4 className="font-bold text-slate-900">AmbitionBox &amp; Glassdoor</h4>
+                      <p className="text-xs text-slate-600 mt-1">
+                        Check company culture ratings, interview difficulty, and verified salary ranges.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('insights')}
+                      className="w-full py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold"
+                    >
+                      Open Reviews &amp; Salary
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* TAB 8: RESUME & AUTO-APPLY PROFILE SETTINGS */}
+          {activeTab === 'settings' && (
+            <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                <h2 className="text-lg font-bold text-slate-900">Base Resumes</h2>
+                <label className="block border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-2xl p-6 text-center cursor-pointer transition">
+                  <span className="text-sm font-semibold text-indigo-600">
+                    {uploadingResume ? 'Uploading & Parsing...' : 'Click to upload PDF or DOCX resume'}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".pdf,.docx"
+                    className="hidden"
+                    onChange={handleResumeUpload}
+                  />
+                </label>
+
+                <div className="space-y-2">
+                  {resumes.map((r) => (
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200"
+                    >
+                      <span className="text-sm font-medium text-slate-800 truncate">{r.file_name}</span>
+                      {r.is_primary && (
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                          Primary
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <form
+                onSubmit={handleSaveProfile}
+                className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3"
+              >
+                <h2 className="text-lg font-bold text-slate-900">
+                  Candidate Profile &amp; Auto-Apply Defaults
+                </h2>
+                <input
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Full Name (printed on tailored PDFs)"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="Phone Number (for Auto-Apply)"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                  <input
+                    value={currentLocation}
+                    onChange={(e) => setCurrentLocation(e.target.value)}
+                    placeholder="City / Location"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                </div>
+                <input
+                  value={linkedinUrl}
+                  onChange={(e) => setLinkedinUrl(e.target.value)}
+                  placeholder="LinkedIn Profile URL"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    value={noticePeriod}
+                    onChange={(e) => setNoticePeriod(e.target.value)}
+                    placeholder="Notice Period (e.g. Immediate / 30 days)"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                  <input
+                    value={expectedSalary}
+                    onChange={(e) => setExpectedSalary(e.target.value)}
+                    placeholder="Expected CTC / Salary"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    Target Companies (comma-separated for automated alerts)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={targetCompaniesInput}
+                    onChange={(e) => setTargetCompaniesInput(e.target.value)}
+                    placeholder="IQVIA, Parexel, Syneos Health, Fortrea, Novotech"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    Minimum Match Score for Alerts: {minNotifyScore}%
+                  </label>
+                  <input
+                    type="range"
+                    min={50}
+                    max={95}
+                    value={minNotifyScore}
+                    onChange={(e) => setMinNotifyScore(Number(e.target.value))}
+                    className="w-full"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 min-h-[46px]"
+                >
+                  {savingProfile ? 'Saving...' : 'Save Profile & Auto-Apply Settings'}
+                </button>
+              </form>
+            </section>
+          )}
+        </div>
+      </main>
+
+      {/* QUICK-APPLY HELPER DRAWER (For Manual Apply Tracking & Copyable Fields) */}
+      {quickApplyApp && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quick-Apply Helper"
+          className="fixed inset-0 z-50 bg-slate-900/50 flex justify-end"
+        >
+          <div className="w-full max-w-md bg-white h-full overflow-y-auto p-6 space-y-5 shadow-xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Quick-Apply Helper</h3>
+                <p className="text-sm text-slate-600">
+                  {quickApplyApp.jobs?.title} at {quickApplyApp.jobs?.company}
+                </p>
+              </div>
+              <button
+                onClick={() => setQuickApplyApp(null)}
+                className="px-3 py-1.5 rounded-lg bg-slate-100 text-sm font-semibold"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {quickApplyApp.jobs?.job_url && (
+                <a
+                  href={quickApplyApp.jobs.job_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block w-full text-center py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm"
+                >
+                  1. Open Application Portal ↗
+                </a>
+              )}
+              <button
+                onClick={() => handleOpenTailoredPdf(quickApplyApp)}
+                className="w-full py-2.5 rounded-xl bg-slate-900 text-white font-semibold text-sm"
+              >
+                2. Download Tailored PDF Resume
+              </button>
+              <button
+                onClick={() => handleDownloadCanvaDocx(quickApplyApp.id)}
+                className="w-full py-2.5 rounded-xl border border-slate-300 text-slate-800 font-semibold text-sm"
+              >
+                Optional: Export .DOCX for Canva Editing
+              </button>
+            </div>
+
+            <div className="space-y-3 pt-2 border-t border-slate-200">
+              <p className="text-xs font-bold uppercase text-slate-500">One-Click Copy Fields</p>
+              <div className="p-3 rounded-xl bg-slate-50 space-y-1">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-bold text-slate-600">Tailored Summary</span>
+                  <button
+                    onClick={() =>
+                      copyText(quickApplyApp.gap_analysis?.tailored_summary || '', 'Summary copied!')
+                    }
+                    className="text-xs font-bold text-indigo-600"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <p className="text-xs text-slate-700">
+                  {quickApplyApp.gap_analysis?.tailored_summary || 'No summary generated.'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <button
+                  onClick={() => copyText(fullName || user?.email || '', 'Name copied!')}
+                  className="p-2.5 rounded-xl bg-slate-100 font-semibold text-left"
+                >
+                  Copy Full Name
+                </button>
+                <button
+                  onClick={() => copyText(phone || '', 'Phone copied!')}
+                  className="p-2.5 rounded-xl bg-slate-100 font-semibold text-left"
+                >
+                  Copy Phone
+                </button>
+                <button
+                  onClick={() => copyText(linkedinUrl || '', 'LinkedIn URL copied!')}
+                  className="p-2.5 rounded-xl bg-slate-100 font-semibold text-left"
+                >
+                  Copy LinkedIn
+                </button>
+                <button
+                  onClick={() => copyText(noticePeriod || '', 'Notice period copied!')}
+                  className="p-2.5 rounded-xl bg-slate-100 font-semibold text-left"
+                >
+                  Copy Notice Period
+                </button>
+              </div>
+            </div>
+
+            <button
+              onClick={async () => {
+                await handleStatusChange(quickApplyApp.id, 'applied');
+                setBanner({ type: 'success', text: 'Marked as Applied on your Kanban Board!' });
+                setQuickApplyApp(null);
+              }}
+              className="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm"
+            >
+              3. Confirm Submitted → Mark as Applied
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 h-16"
+      >
+        {(
+          [
+            { key: 'notifications', label: 'Alerts', badge: unreadCount },
+            { key: 'kanban', label: 'Board' },
+            { key: 'calendar', label: 'Calendar' },
+            { key: 'prep', label: 'Prep' },
+          ] as Array<{ key: TabKey; label: string; badge?: number }>
+        ).map((item) => (
+          <button
+            key={item.key}
+            onClick={() => {
+              setActiveTab(item.key);
+              setMobileMoreOpen(false);
+            }}
+            className={`flex flex-col items-center justify-center text-xs font-semibold ${
+              activeTab === item.key && !mobileMoreOpen ? 'text-indigo-600' : 'text-slate-600'
+            }`}
+          >
+            <span>
+              {item.label}
+              {item.badge ? ` (${item.badge})` : ''}
+            </span>
+          </button>
+        ))}
+        <button
+          onClick={() => setMobileMoreOpen((v) => !v)}
+          className={`flex flex-col items-center justify-center text-xs font-semibold ${
+            mobileMoreOpen ? 'text-indigo-600' : 'text-slate-600'
+          }`}
+        >
+          More
+        </button>
+      </nav>
+
+      {/* Mobile "More" Menu Sheet */}
+      {mobileMoreOpen && (
+        <div className="md:hidden fixed inset-x-0 bottom-16 z-30 bg-white border-t border-slate-200 shadow-lg p-4 grid grid-cols-2 gap-2">
+          {(
+            [
+              { key: 'analyze', label: 'Analyze & Tailor' },
+              { key: 'companies', label: 'Company Board' },
+              { key: 'insights', label: 'Reviews & Salary' },
+              { key: 'integrations', label: 'Connected Apps' },
+              { key: 'settings', label: 'Resume & Profile' },
+            ] as Array<{ key: TabKey; label: string }>
+          ).map((item) => (
+            <button
+              key={item.key}
+              onClick={() => {
+                setActiveTab(item.key);
+                setMobileMoreOpen(false);
+              }}
+              className="p-3 rounded-xl bg-slate-100 text-sm font-semibold text-slate-800 text-left"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
