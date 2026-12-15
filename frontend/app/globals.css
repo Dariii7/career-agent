@@ -1742,3 +1742,35 @@ input {
 [data-theme='dark'] .zs-xmas-tree-backdrop {
   opacity: 0.72 !important;
 }
+
+
+/* contrast-patch */
+html[data-theme="light"] {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #334155;
+  --border: #cbd5e1;
+}
+html[data-theme="light"] body {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+html[data-theme="light"] aside {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+html[data-theme="light"] .text-slate-400,
+html[data-theme="light"] .text-slate-500,
+html[data-theme="light"] .text-gray-400,
+html[data-theme="light"] .text-gray-500 {
+  color: #334155 !important;
+}
+.zs-snow-mountain-footer,
+.zs-sleigh-runner {
+  display: none !important;
+  pointer-events: none !important;
+}

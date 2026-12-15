@@ -1420,11 +1420,11 @@ export default function CareerAgentDashboard() {
     | 'velvet'
     | 'lavender'
     | 'cashmere';
-  const [studioThemeMode, setStudioThemeMode] = useState<'auto' | StudioThemeId>('christmas_classic');
-  const [resolvedStudioTheme, setResolvedStudioTheme] = useState<StudioThemeId>('christmas_classic');
+  const [studioThemeMode, setStudioThemeMode] = useState<'auto' | StudioThemeId>('couture_ivory');
+  const [resolvedStudioTheme, setResolvedStudioTheme] = useState<StudioThemeId>('couture_ivory');
   const [surfaceFinish, setSurfaceFinish] = useState<'solid' | 'gradient'>('solid');
   const [themeStoreOpen, setThemeStoreOpen] = useState<boolean>(false);
-  const [christmasBgEnabled, setChristmasBgEnabled] = useState<boolean>(true);
+  const [christmasBgEnabled, setChristmasBgEnabled] = useState<boolean>(false);
 
   useEffect(() => {
     try {
@@ -1433,7 +1433,7 @@ export default function CareerAgentDashboard() {
       setChristmasBgEnabled(enabled);
       document.documentElement.setAttribute('data-christmas-bg', enabled ? 'on' : 'off');
     } catch {
-      document.documentElement.setAttribute('data-christmas-bg', 'on');
+      document.documentElement.setAttribute('data-christmas-bg', 'off');
     }
   }, []);
 
@@ -1471,7 +1471,7 @@ export default function CareerAgentDashboard() {
         | 'auto'
         | StudioThemeId
         | null;
-      const modeToApply = !savedMode || (savedMode as string) === 'moonlit_christmas' ? 'christmas_classic' : savedMode;
+      const modeToApply = !savedMode || (savedMode as string) === 'moonlit_christmas' || (savedMode as string) === 'christmas_classic' ? 'couture_ivory' : savedMode;
       setStudioThemeMode(modeToApply);
       const effective: StudioThemeId = modeToApply === 'auto' ? seasonalDefault : modeToApply;
       setResolvedStudioTheme(effective);
@@ -3386,7 +3386,7 @@ export default function CareerAgentDashboard() {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1">
+        <nav className="flex-1 overflow-y-auto min-h-0 pr-1 space-y-1">
           {navItems.map((item) => {
             const active = activeTab === item.key;
             return (
@@ -3578,7 +3578,7 @@ export default function CareerAgentDashboard() {
                     </span>
                   </>
                 )}
-                {resolvedStudioTheme === 'winter' && (
+                {false && resolvedStudioTheme === 'winter' && (
                   <>
                     <img
                       src="/images/theme-christmas-tree.svg"
@@ -6535,7 +6535,7 @@ export default function CareerAgentDashboard() {
 
 
       {/* VISIBLE CHRISTMAS SNOWFALL + SANTA & REINDEER / SWINGING SPIDER-MAN (EXPLICIT SIZED, NON-BLOCKING) */}
-      {resolvedStudioTheme === 'winter' && (
+      {false && resolvedStudioTheme === 'winter' && (
         <div
           aria-hidden="true"
           style={{ position: 'fixed', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 45 }}
@@ -6601,7 +6601,7 @@ export default function CareerAgentDashboard() {
 
       
       {/* EDITORIAL FROSTED CHRISTMAS TREE + STAGNANT BOTTOM SNOW MOUNTAIN + REALISTIC SLEIGH */}
-      {(resolvedStudioTheme === 'winter' || resolvedStudioTheme === 'christmas_classic') && (
+      {false && (resolvedStudioTheme === 'winter' || resolvedStudioTheme === 'christmas_classic') && (
         <>
           {resolvedStudioTheme !== 'winter' && (
             <div
