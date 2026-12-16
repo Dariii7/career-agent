@@ -330,11 +330,14 @@ function CompanySearchDropdown({
   };
 
   return (
-    <div ref={wrapperRef} className="relative w-full max-w-full min-w-0">
+    <div ref={wrapperRef} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); (wrapperRef.current?.querySelector('input') as HTMLInputElement | null)?.focus(); } }} className="relative w-full max-w-full min-w-0">
       <div className="zs-dropdown-shell h-11 flex items-center w-full max-w-full min-w-0 rounded-xl border border-slate-200 bg-white focus-within:ring-2 focus-within:ring-indigo-500/30 focus-within:border-indigo-500 transition-all shadow-2xs">
-        <span className="pl-3 pr-1.5 text-slate-400 text-xs select-none">🔍</span>
+        <span aria-hidden="true" className="pl-3 pr-1.5 text-slate-500 text-xs select-none">🔍</span>
         <input
           type="text"
+          aria-label="Company name. Type to search or press the arrow button to browse."
+          aria-expanded={open}
+          aria-haspopup="true"
           value={value === 'ALL' ? '' : value}
           onFocus={() => {
             setIsTypingMain(false);
@@ -368,6 +371,7 @@ function CompanySearchDropdown({
             onClick={handleClear}
             title="Clear selection"
             className="px-2 text-slate-400 hover:text-rose-600 text-sm font-bold"
+            aria-label="Clear selection"
           >
             ×
           </button>
@@ -384,6 +388,7 @@ function CompanySearchDropdown({
             }
           }}
           aria-label="Toggle worldwide CRO dropdown"
+          aria-expanded={open}
           className="h-full px-3 flex items-center justify-center border-l border-slate-200 bg-slate-50 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 rounded-r-xl text-xs font-bold shrink-0 transition-colors"
         >
           {open ? '▲' : '▾'}
@@ -415,7 +420,7 @@ function CompanySearchDropdown({
 
       {/* SEARCHABLE WORLDWIDE CRO DROPDOWN PANEL */}
       {open && (
-        <div className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden max-w-full">
+        <div role="group" aria-label="Choices" className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden max-w-full">
           {!multiAddMode && value && value !== 'ALL' && (
             <div className="px-3 py-1.5 bg-indigo-50/80 border-b border-indigo-100 flex items-center justify-between gap-2 text-[11px]">
               <span className="text-indigo-900 truncate">
@@ -441,6 +446,7 @@ function CompanySearchDropdown({
               value={dropdownSearch}
               onChange={(e) => setDropdownSearch(e.target.value)}
               placeholder={`Search ${mergedDirectory.length} worldwide CROs by name, country, or skill...`}
+              aria-label="Search the list"
               className="zs-compact-input w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
             />
             <div className="flex flex-wrap gap-1">
@@ -449,6 +455,7 @@ function CompanySearchDropdown({
                   key={reg}
                   type="button"
                   onClick={() => setRegionTab(reg)}
+                  aria-pressed={regionTab === reg}
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors ${
                     regionTab === reg
                       ? 'zs-pastel-btn text-white shadow-sm border-indigo-600'
@@ -662,10 +669,13 @@ function DomainSearchDropdown({
   );
 
   return (
-    <div ref={boxRef} className="relative w-full min-w-0">
+    <div ref={boxRef} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); (boxRef.current?.querySelector('input') as HTMLInputElement | null)?.focus(); } }} className="relative w-full min-w-0">
       <div className="zs-dropdown-shell h-11 flex items-center w-full rounded-xl border border-slate-200 bg-white focus-within:ring-2 focus-within:ring-indigo-500/30 focus-within:border-indigo-500">
         <input
           type="text"
+          aria-label="Industry domain. Type to search or press the arrow button to browse."
+          aria-expanded={open}
+          aria-haspopup="true"
           value={value}
           onFocus={() => {
             setIsTypingMain(false);
@@ -690,6 +700,7 @@ function DomainSearchDropdown({
               setIsTypingMain(false);
             }}
             className="px-1.5 text-slate-400 hover:text-rose-600 text-sm font-bold"
+            aria-label="Clear selection"
           >
             ×
           </button>
@@ -702,6 +713,7 @@ function DomainSearchDropdown({
             setOpen((prev) => !prev);
           }}
           aria-label="Toggle domain dropdown"
+          aria-expanded={open}
           className="h-full px-3 flex items-center justify-center border-l border-slate-200 bg-slate-50 hover:bg-indigo-50 text-slate-600 rounded-r-xl text-xs font-bold shrink-0"
         >
           {open ? '▲' : '▾'}
@@ -709,7 +721,7 @@ function DomainSearchDropdown({
       </div>
 
       {open && (
-        <div className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+        <div role="group" aria-label="Choices" className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
           {value && (
             <div className="px-3 py-1.5 bg-indigo-50/80 border-b border-indigo-100 flex items-center justify-between gap-2 text-[11px]">
               <span className="text-indigo-900 truncate">Selected: <strong>{value}</strong></span>
@@ -731,6 +743,7 @@ function DomainSearchDropdown({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search industry domains..."
+              aria-label="Search the list"
               className="zs-compact-input w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
             />
           </div>
@@ -798,11 +811,14 @@ function RoleSearchDropdown({
   );
 
   return (
-    <div ref={boxRef} className="relative w-full min-w-0 space-y-2">
+    <div ref={boxRef} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); (boxRef.current?.querySelector('input') as HTMLInputElement | null)?.focus(); } }} className="relative w-full min-w-0 space-y-2">
       <div className="zs-dropdown-shell h-11 flex items-center w-full rounded-xl border border-slate-200 bg-white focus-within:ring-2 focus-within:ring-indigo-500/30 focus-within:border-indigo-500">
         <span className="pl-3 pr-1 text-slate-400 text-xs select-none">💼</span>
         <input
           type="text"
+          aria-label="Job role. Type to search or press the arrow button to browse."
+          aria-expanded={open}
+          aria-haspopup="true"
           value={value}
           onFocus={() => {
             setIsTypingMain(false);
@@ -827,6 +843,7 @@ function RoleSearchDropdown({
               setIsTypingMain(false);
             }}
             className="px-1.5 text-slate-400 hover:text-rose-600 text-sm font-bold"
+            aria-label="Clear selection"
           >
             ×
           </button>
@@ -839,6 +856,7 @@ function RoleSearchDropdown({
             setOpen((prev) => !prev);
           }}
           aria-label="Toggle role dropdown"
+          aria-expanded={open}
           className="h-full px-3 flex items-center justify-center border-l border-slate-200 bg-slate-50 hover:bg-indigo-50 text-slate-600 rounded-r-xl text-xs font-bold shrink-0"
         >
           {open ? '▲' : '▾'}
@@ -879,7 +897,7 @@ function RoleSearchDropdown({
       )}
 
       {open && (
-        <div className="absolute left-0 right-0 mt-1 z-50 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+        <div role="group" aria-label="Choices" className="absolute left-0 right-0 mt-1 z-50 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
           {value && (
             <div className="px-3 py-1.5 bg-indigo-50/80 border-b border-indigo-100 flex items-center justify-between gap-2 text-[11px]">
               <span className="text-indigo-900 truncate">Selected: <strong>{value}</strong></span>
@@ -901,6 +919,7 @@ function RoleSearchDropdown({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Clinical SAS & Biometrics job titles..."
+              aria-label="Search the list"
               className="zs-compact-input w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
             />
           </div>
@@ -961,11 +980,14 @@ function LocationSearchDropdown({
   );
 
   return (
-    <div ref={boxRef} className="relative w-full min-w-0">
+    <div ref={boxRef} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); (boxRef.current?.querySelector('input') as HTMLInputElement | null)?.focus(); } }} className="relative w-full min-w-0">
       <div className="zs-dropdown-shell h-11 flex items-center w-full rounded-xl border border-slate-200 bg-white focus-within:ring-2 focus-within:ring-indigo-500/30 focus-within:border-indigo-500">
         <span className="pl-3 pr-1 text-slate-400 text-xs select-none">📍</span>
         <input
           type="text"
+          aria-label="Location. Type to search or press the arrow button to browse."
+          aria-expanded={open}
+          aria-haspopup="true"
           value={value}
           onFocus={() => {
             setIsTypingMain(false);
@@ -990,6 +1012,7 @@ function LocationSearchDropdown({
               setIsTypingMain(false);
             }}
             className="px-1.5 text-slate-400 hover:text-rose-600 text-sm font-bold"
+            aria-label="Clear selection"
           >
             ×
           </button>
@@ -1002,6 +1025,7 @@ function LocationSearchDropdown({
             setOpen((prev) => !prev);
           }}
           aria-label="Toggle location dropdown"
+          aria-expanded={open}
           className="h-full px-3 flex items-center justify-center border-l border-slate-200 bg-slate-50 hover:bg-indigo-50 text-slate-600 rounded-r-xl text-xs font-bold shrink-0"
         >
           {open ? '▲' : '▾'}
@@ -1009,7 +1033,7 @@ function LocationSearchDropdown({
       </div>
 
       {open && (
-        <div className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+        <div role="group" aria-label="Choices" className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
           {value && (
             <div className="px-3 py-1.5 bg-indigo-50/80 border-b border-indigo-100 flex items-center justify-between gap-2 text-[11px]">
               <span className="text-indigo-900 truncate">Selected: <strong>{value}</strong></span>
@@ -1031,6 +1055,7 @@ function LocationSearchDropdown({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Indian hubs, Global Remote, or Relocation..."
+              aria-label="Search the list"
               className="zs-compact-input w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
             />
           </div>
@@ -2028,7 +2053,7 @@ export default function CareerAgentDashboard() {
     try {
       const res = await fetch(`${API_URL}/api/company/about`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({
           company_name: companyName,
           domain: domain || matched?.category || '',
@@ -2301,8 +2326,8 @@ export default function CareerAgentDashboard() {
         type,
         title,
         text,
-        remainingMs: 4000,
-        totalMs: 4000,
+        remainingMs: type === 'error' || type === 'warning' ? 12000 : 8000,
+        totalMs: type === 'error' || type === 'warning' ? 12000 : 8000,
         paused: false,
         closing: false,
       },
@@ -2593,7 +2618,7 @@ export default function CareerAgentDashboard() {
     try {
       const res = await fetch(`${API_URL}/api/referrals/custom-message`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({
           company_name: notif.company_name,
           job_title: notif.job_title,
@@ -2624,8 +2649,8 @@ export default function CareerAgentDashboard() {
         },
       }));
       const greeting = entry.name.trim() ? `Hi ${entry.name.trim()},` : 'Hi,';
-      const localFull = `${greeting} I came across the ${notif.job_title} opening at ${notif.company_name} and would love to be considered. I have hands-on experience in Clinical SAS Programming (Base SAS, SAS Enterprise Guide, PROC SQL, Macros, and CDISC SDTM/ADaM standards) and am open to both remote work and relocation. Would you be open to referring me? Thank you! — ${fullName || 'Fathima Zehra Mohammed'}`;
-      const localConnect = `${greeting} Clinical SAS Programmer (Base SAS, SAS EG, PROC SQL/Macros, CDISC SDTM/ADaM) interested in ${notif.job_title} at ${notif.company_name}. Open to remote/relocation—would love to connect! — Fathima`.slice(0, 280);
+      const localFull = `${greeting} I came across the ${notif.job_title} opening at ${notif.company_name} and would love to be considered. I have hands-on experience in Clinical SAS Programming (Base SAS, SAS Enterprise Guide, PROC SQL, Macros, and CDISC SDTM/ADaM standards) and am open to both remote work and relocation. Would you be open to referring me? Thank you! — ${fullName || 'A Clinical SAS Programmer'}`;
+      const localConnect = `${greeting} Clinical SAS Programmer (Base SAS, SAS EG, PROC SQL/Macros, CDISC SDTM/ADaM) interested in ${notif.job_title} at ${notif.company_name}. Open to remote/relocation—would love to connect! — ${(fullName || '').split(' ')[0]}`.slice(0, 280);
       setCustomReferralDrafts((prev) => ({
         ...prev,
         [notif.id]: {
@@ -2651,7 +2676,7 @@ export default function CareerAgentDashboard() {
     try {
       await fetch(`${API_URL}/api/referrals/log`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({
           user_id: user.id,
           notification_id: notif.id,
@@ -2719,7 +2744,7 @@ export default function CareerAgentDashboard() {
   };
 
   const handleCopyReferralNote = (notif: NotificationItem) => {
-    const sender = fullName || 'Fathima Zehra Mohammed';
+    const sender = fullName || 'A Clinical SAS Programmer';
     const note = `Hi, I came across the ${notif.job_title} opening at ${notif.company_name} and would love to be considered. I have hands-on experience in Clinical SAS Programming (Base SAS, SAS Enterprise Guide, PROC SQL, Macros, and CDISC SDTM/ADaM standards) and am open to both remote work and relocation. I would truly appreciate a referral if my background aligns. Thank you! — ${sender}`;
     navigator.clipboard.writeText(note);
     showPopup(
@@ -3373,6 +3398,8 @@ export default function CareerAgentDashboard() {
         onChange={handleCustomPdfUpload}
       />
 
+      <a href="#main-content" className="zs-skip-link">Skip to main content</a>
+
       {/* Desktop Sidebar */}
       <aside
         aria-label="Primary Navigation"
@@ -3497,7 +3524,7 @@ export default function CareerAgentDashboard() {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 md:pl-64 relative z-20 pointer-events-auto">
+      <main id="main-content" tabIndex={-1} className="flex-1 md:pl-64 focus:outline-none">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
           {/* Status Banner */}
           
@@ -3523,7 +3550,7 @@ export default function CareerAgentDashboard() {
             }}
             className="mb-5 rounded-3xl p-5 border border-pink-200/70 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
           >
-            <div className="space-y-2 flex-1 min-w-0">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full zs-pastel-btn text-white text-[11px] font-bold shadow-xs">
                   ✨ Zehra&apos;s Biometrics &amp; Clinical SAS Studio
@@ -3543,29 +3570,80 @@ export default function CareerAgentDashboard() {
               </h1>
               <p className="text-xs md:text-sm opacity-80">
                 Tracking <strong>{(targetCompaniesInput || '').split(',').map((s) => s.trim()).filter(Boolean).length}</strong> target CROs across India hubs, global remote &amp; international relocation.
-              </p>
-  <p className="text-[11px] md:text-xs opacity-85 pt-0.5">
-    Note: Use <strong>Scan All SAS Keywords Now</strong> to pull fresh &amp; past CRO openings, or <strong>+ Paste Custom JD</strong> to tailor a PDF resume directly.
-  </p></div></div>
+              </p></div></div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white/80 border border-slate-200/80">
+                {resolvedStudioTheme === 'spiderman' && (
+                  <>
+                    <img
+                      src="/images/theme-spiderman.svg"
+                      alt="Spider-Man"
+                      width={34}
+                      height={40}
+                      style={{ width: 34, height: 40 }}
+                      className="zs-spider-swing object-contain"
+                    />
+                    <span className="text-xs font-extrabold text-rose-600">
+                      Spider-Verse Edition
+                    </span>
+                  </>
+                )}
+                {resolvedStudioTheme === 'christmas_classic' && (
+                  <>
+                    <img
+                      src="/images/realistic-christmas-tree.svg"
+                      alt="Classic Christmas"
+                      width={32}
+                      height={38}
+                      style={{ width: 32, height: 38 }}
+                      className="object-contain"
+                    />
+                    <span className="text-xs font-extrabold">
+                      Classic Pine &amp; Gold
+                    </span>
+                  </>
+                )}
+                {false && resolvedStudioTheme === 'winter' && (
+                  <>
+                    <img
+                      src="/images/theme-christmas-tree.svg"
+                      alt="Christmas Tree"
+                      width={32}
+                      height={38}
+                      style={{ width: 32, height: 38 }}
+                      className="object-contain"
+                    />
+                    <span className="text-xs font-extrabold text-sky-700">
+                      December Snow &amp; Santa
+                    </span>
+                  </>
+                )}
+                {resolvedStudioTheme !== 'spiderman' && resolvedStudioTheme !== 'winter' && (
+                  <>
+                    <span className="w-2.5 h-2.5 rounded-full zs-pastel-btn" />
+                    <span className="text-xs font-bold capitalize text-slate-700">
+                      {resolvedStudioTheme} Edition
+                    </span>
+                  </>
+                )}
+              </div>
+
               <button
                 type="button"
-                onClick={() => {
-                  if (typeof handleScanAllSasKeywords === "function") {
-                    handleScanAllSasKeywords();
-                  } else {
-                    window.dispatchEvent(new CustomEvent("zehra:scan-sas"));
-                  }
-                }}
-                title="Click to run SAS & CRO keyword scan now"
-                className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 hover:bg-emerald-100 transition-colors cursor-pointer"
+                onClick={() => setThemeStoreOpen(true)}
+                className="px-3.5 py-2.5 rounded-2xl bg-white/85 border border-slate-200 text-xs font-bold hover:scale-[1.02] transition-all shadow-2xs"
               >
-                <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping" />
-                <span className="text-xs font-bold">
-                  Run SAS &amp; CRO Scan
-                </span>
+                🎨 Theme Store
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleZehraTheme}
+                className="px-3.5 py-2.5 rounded-2xl bg-white/85 border border-pink-200 text-xs font-bold hover:scale-[1.02] transition-all shadow-2xs"
+              >
+                {zehraTheme === 'light' ? '🌙 Dark Theme' : '☀️ Light Theme'}
               </button>
 
               <button
@@ -3745,10 +3823,10 @@ export default function CareerAgentDashboard() {
                 </div>
 
                 <div className="md:col-span-5">
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  <label htmlFor="zs-field-1" className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                     Work Mode / Location Hub
                   </label>
-                  <select
+                  <select id="zs-field-1"
                     value={alertLocationFilter}
                     onChange={(e) => setAlertLocationFilter(e.target.value)}
                     className="w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
@@ -4051,10 +4129,10 @@ export default function CareerAgentDashboard() {
                                     const draftState = customReferralDrafts[notif.id] || {
                                       full:
                                         (notif as any).raw_payload?.custom_referral_message ||
-                                        `Hi, I came across the ${notif.job_title} role at ${notif.company_name} and would love to be considered. I have hands-on Clinical SAS Programming experience (Base SAS, SAS Enterprise Guide, PROC SQL, Macros, CDISC SDTM/ADaM) and am open to remote work and relocation. Would you be open to referring me? Thank you! — ${fullName || 'Fathima Zehra Mohammed'}`,
+                                        `Hi, I came across the ${notif.job_title} role at ${notif.company_name} and would love to be considered. I have hands-on Clinical SAS Programming experience (Base SAS, SAS Enterprise Guide, PROC SQL, Macros, CDISC SDTM/ADaM) and am open to remote work and relocation. Would you be open to referring me? Thank you! — ${fullName || 'A Clinical SAS Programmer'}`,
                                       connect:
                                         (notif as any).raw_payload?.linkedin_connect_note ||
-                                        `Hi! Clinical SAS Programmer (Base SAS, SAS EG, PROC SQL/Macros, CDISC SDTM/ADaM) interested in ${notif.job_title} at ${notif.company_name}. Open to remote/relocation—would love to connect! — Fathima`,
+                                        `Hi! Clinical SAS Programmer (Base SAS, SAS EG, PROC SQL/Macros, CDISC SDTM/ADaM) interested in ${notif.job_title} at ${notif.company_name}. Open to remote/relocation—would love to connect! — ${(fullName || '').split(' ')[0]}`,
                                       mode: 'full' as const,
                                     };
                                     const personInput = referralPersonInputs[notif.id] || {
@@ -4426,8 +4504,8 @@ export default function CareerAgentDashboard() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1">Job Posting URL</label>
-                  <input
+                  <label htmlFor="zs-field-2" className="block text-sm font-semibold text-slate-700 mb-1">Job Posting URL</label>
+                  <input id="zs-field-2"
                     value={jobUrl}
                     onChange={(e) => setJobUrl(e.target.value)}
                     placeholder="https://..."
@@ -4435,10 +4513,10 @@ export default function CareerAgentDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1">
+                  <label htmlFor="zs-field-3" className="block text-sm font-semibold text-slate-700 mb-1">
                     Job Description *
                   </label>
-                  <textarea
+                  <textarea id="zs-field-3"
                     required
                     rows={6}
                     value={jobDescription}
@@ -5201,10 +5279,10 @@ export default function CareerAgentDashboard() {
               >
                 <h2 className="text-lg font-bold text-slate-900">Multi-AI Interview Coach</h2>
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                  <label htmlFor="zs-field-4" className="block text-xs font-bold uppercase text-slate-500 mb-1">
                     Load From Tracked Application
                   </label>
-                  <select
+                  <select id="zs-field-4"
                     value={prepAppId}
                     onChange={(e) => handleSelectPrepJob(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white"
@@ -5355,10 +5433,10 @@ export default function CareerAgentDashboard() {
                     <LocationSearchDropdown value={portalSearchCity} onChange={(val) => setPortalSearchCity(val)} placeholder="e.g. Chennai / Bengaluru" />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    <label htmlFor="zs-field-5" className="block text-xs font-bold uppercase text-slate-500 mb-1">
                       Target Companies for ATS Scan
                     </label>
-                    <input
+                    <input id="zs-field-5"
                       value={discoverCompanies}
                       onChange={(e) => setDiscoverCompanies(e.target.value)}
                       placeholder={targetCompaniesInput || 'Novotech, IQVIA, Parexel, Fortrea'}
@@ -6120,10 +6198,10 @@ export default function CareerAgentDashboard() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                  <label htmlFor="zs-field-6" className="block text-xs font-bold uppercase text-slate-500 mb-1">
                     Minimum Match Score for Alerts: {minNotifyScore}%
                   </label>
-                  <input
+                  <input id="zs-field-6"
                     type="range"
                     min={50}
                     max={95}
@@ -6274,7 +6352,8 @@ export default function CareerAgentDashboard() {
               setActiveTab(item.key);
               setMobileMoreOpen(false);
             }}
-            className={`flex flex-col items-center justify-center text-xs font-semibold ${
+            aria-current={activeTab === item.key && !mobileMoreOpen ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 ${
               activeTab === item.key && !mobileMoreOpen ? 'text-indigo-600' : 'text-slate-600'
             }`}
           >
@@ -6373,7 +6452,18 @@ export default function CareerAgentDashboard() {
             return (
               <div
                 key={p.id}
-                role="status"
+                role={p.type === 'error' ? 'alert' : 'status'}
+                aria-live={p.type === 'error' ? 'assertive' : 'polite'}
+                onFocus={() =>
+                  setPopups((prev) =>
+                    prev.map((item) =>
+                      item.id === p.id ? { ...item, paused: true, closing: false } : item
+                    )
+                  )
+                }
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setPopups((prev) => prev.filter((item) => item.id !== p.id));
+                }}
                 onMouseEnter={() =>
                   setPopups((prev) =>
                     prev.map((item) =>

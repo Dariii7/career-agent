@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import html as html_lib
 import json
 import os
 import re
@@ -11,7 +12,7 @@ from urllib.parse import quote
 import httpx
 from docx import Document
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from google import genai
@@ -30,13 +31,15 @@ ai_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
 app = FastAPI(title="Career Agent API", version="2.0.0")
 
+_DEFAULT_ORIGINS = "https://career-agent-ruby.vercel.app,http://localhost:3000"
+ALLOWED_ORIGINS = [o.strip() for o in os.getenv("FRONTEND_ORIGINS", _DEFAULT_ORIGINS).split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
@@ -162,7 +165,18 @@ def build_tailored_pdf(
 
 
 def make_decision_token(app_id: str) -> str:
-    return hmac.new(APP_SECRET.encode(), app_id.encode(), hashlib.sha256).hexdigest()[:24]
+    return hmac.new(APP_SECRET.encode(), app_id.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def verify_decision_token(app_id: str, token: str) -> bool:
+    return bool(token) and hmac.compare_digest(make_decision_token(app_id), token)
+
+
+def verify_webhook_secret(provided: str | None) -> None:
+    """Fail closed: a webhook with no configured secret is rejected, not open to everyone."""
+    expected = os.getenv("WEBHOOK_SECRET", "")
+    if not expected or not provided or not hmac.compare_digest(expected, provided):
+        raise HTTPException(status_code=401, detail="Invalid or missing webhook secret")
 
 
 def send_approval_email(
@@ -190,8 +204,12 @@ def send_approval_email(
     token = make_decision_token(app_id)
     approve_url = f"{API_BASE_URL}/api/applications/{app_id}/decision?action=approve&token={token}"
     reject_url = f"{API_BASE_URL}/api/applications/{app_id}/decision?action=reject&token={token}"
-    edits_html = "".join(f"<li>{e}</li>" for e in (resume_edits or [])[:3]) or "<li>Resume aligns well with core requirements.</li>"
-    view_link = f'<a href="{job_url}" style="color:#4f46e5;font-weight:bold;">Open Original Posting &rarr;</a>' if job_url else ""
+    esc = lambda v: html_lib.escape(str(v or ""))
+    job_title, company, summary = esc(job_title), esc(company), esc(summary)
+    posted_date, hire_chance, source_portal = esc(posted_date), esc(hire_chance), esc(source_portal)
+    edits_html = "".join(f"<li>{esc(e)}</li>" for e in (resume_edits or [])[:3]) or "<li>Resume aligns well with core requirements.</li>"
+    safe_url = job_url if job_url.startswith(("https://", "http://")) else ""
+    view_link = f'<a href="{html_lib.escape(safe_url, quote=True)}" style="color:#4f46e5;font-weight:bold;">Open Original Posting &rarr;</a>' if safe_url else ""
 
     html = f"""
     <div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;padding:22px;border:1px solid #e2e8f0;border-radius:14px;background:#ffffff;">
@@ -217,7 +235,7 @@ def send_approval_email(
           Apply Automatically
         </a>
         <a href="{reject_url}" style="background:#f1f5f9;color:#334155;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;">
-          Skip Role
+          Skip this role
         </a>
       </div>
     </div>
@@ -390,34 +408,46 @@ async def analyze_job(payload: dict, user=Depends(get_current_user)):
     }
 
 
+def _decision_page(title: str, message: str, form_html: str = "") -> HTMLResponse:
+    return HTMLResponse(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html_lib.escape(title)}</title></head>
+<body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f8fafc;">
+<main style="background:#fff;padding:32px;border-radius:16px;border:1px solid #e2e8f0;text-align:center;max-width:420px;">
+<h1 style="color:#0f172a;font-size:22px;margin:0 0 8px;">{html_lib.escape(title)}</h1>
+<p style="color:#334155;line-height:1.5;">{html_lib.escape(message)}</p>{form_html}</main></body></html>""")
+
+
 @app.get("/api/applications/{app_id}/decision", response_class=HTMLResponse)
 async def decide_application_via_email(
     app_id: str,
     action: str = Query(...),
     token: str = Query(default=""),
 ):
+    """Opening the email link only shows a confirmation page. Nothing changes until the button is pressed,
+    so mail scanners and link previews cannot approve or skip an application by accident."""
+    if action not in ("approve", "reject") or not verify_decision_token(app_id, token):
+        return _decision_page("Link not valid", "This link is invalid or has expired. Please use your dashboard instead.")
+    verb = "Approve this application" if action == "approve" else "Skip this role"
+    form = (
+        f'<form method="post" action="{API_BASE_URL}/api/applications/{html_lib.escape(app_id)}/decision">'
+        f'<input type="hidden" name="action" value="{action}"><input type="hidden" name="token" value="{html_lib.escape(token)}">'
+        f'<button type="submit" style="background:#4f46e5;color:#fff;border:0;padding:12px 20px;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;">{verb}</button></form>'
+    )
+    return _decision_page("Please confirm", "Press the button below to confirm your choice.", form)
+
+
+@app.post("/api/applications/{app_id}/decision", response_class=HTMLResponse)
+async def confirm_application_decision(app_id: str, action: str = Form(...), token: str = Form(...)):
+    if action not in ("approve", "reject") or not verify_decision_token(app_id, token):
+        return _decision_page("Link not valid", "This link is invalid or has expired. Please use your dashboard instead.")
     new_status = "approved" if action == "approve" else "rejected"
     apply_mode = "auto" if action == "approve" else "dismissed"
-
     supabase.table("applications").update(
-        {
-            "status": new_status,
-            "apply_mode": apply_mode,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }
+        {"status": new_status, "apply_mode": apply_mode, "updated_at": datetime.now(timezone.utc).isoformat()}
     ).eq("id", app_id).execute()
-
-    label = "Approved & Queued for Auto-Apply" if action == "approve" else "Skipped"
-    return f"""
-    <html>
-      <body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;background:#f8fafc;">
-        <div style="background:#fff;padding:32px;border-radius:16px;border:1px solid #e2e8f0;text-align:center;max-width:420px;">
-          <h2 style="color:#0f172a;margin-bottom:8px;">Application {label}</h2>
-          <p style="color:#475569;">Your Kanban board has been updated. You can close this tab now.</p>
-        </div>
-      </body>
-    </html>
-    """
+    label = "approved" if action == "approve" else "skipped"
+    return _decision_page(f"Application {label}", "Your board has been updated. You can close this tab now.")
 
 
 @app.post("/api/referrals/generate")
@@ -926,7 +956,7 @@ def _score_and_queue_job(user, resume: dict, full_name: str, job: dict, min_scor
       "match_score": <integer 0-100>,
       "hire_chance": "High | Medium | Low",
       "overall_summary": "2-sentence plain-English overview of the role responsibilities, remote/relocation or visa sponsorship notes, and core SAS/data stack required.",
-  "custom_referral_message": "3-sentence personalized referral outreach message from Fathima Zehra Mohammed (Clinical SAS Programmer skilled in Base SAS, SAS Enterprise Guide, PROC SQL, Macros, CDISC SDTM/ADaM, open to remote & relocation) tailored specifically to this job title, company, and required skills.",
+  "custom_referral_message": "3-sentence personalized referral outreach message from the candidate (Clinical SAS Programmer skilled in Base SAS, SAS Enterprise Guide, PROC SQL, Macros, CDISC SDTM/ADaM, open to remote & relocation) tailored specifically to this job title, company, and required skills.",
   "linkedin_connect_note": "Under-270-character LinkedIn connection request note referencing this exact role and Clinical SAS background.",
       "chance_reason": "1-2 sentences on shortlisting odds for this candidate",
       "matched_skills": ["..."],
@@ -1163,9 +1193,7 @@ async def discover_jobs_now(payload: dict = {}, user=Depends(get_current_user)):
 @app.post("/api/webhooks/job-email")
 async def ingest_job_alert_email(payload: dict, x_webhook_secret: str | None = Header(default=None)):
     """Receives forwarded LinkedIn, Naukri, Indeed, or Shine alert emails via Cloudflare Email Routing."""
-    expected = os.getenv("WEBHOOK_SECRET", "")
-    if expected and x_webhook_secret != expected:
-        raise HTTPException(status_code=401, detail="Invalid webhook secret")
+    verify_webhook_secret(x_webhook_secret)
 
     recipient = (payload.get("to") or "").strip().lower()
     subject = (payload.get("subject") or "Job Alert Email").strip()
@@ -1287,16 +1315,22 @@ async def _send_referral_reply_email(user_id: str, company: str, job_title: str,
 
 
 @app.post("/api/referrals/custom-message")
-async def generate_custom_referral_message(req: CustomReferralRequest):
+async def generate_custom_referral_message(req: CustomReferralRequest, user=Depends(get_current_user)):
+    try:
+        _prof = supabase.table("profiles").select("full_name").eq("id", user.id).maybe_single().execute().data or {}
+    except Exception:
+        _prof = {}
+    sender_name = (_prof.get("full_name") or (user.email or "").split("@")[0] or "A Clinical SAS Programmer").strip()
+    sender_first = sender_name.split(" ")[0]
     greeting = f"Hi {req.person_name.strip()}," if req.person_name.strip() else "Hi,"
     fallback_full = (
         f"{greeting} I came across the {req.job_title} opening at {req.company_name} and would love to be considered. "
         f"I have hands-on experience in Clinical SAS Programming (Base SAS, SAS Enterprise Guide, PROC SQL, Macros, and CDISC SDTM/ADaM standards) "
-        f"and am open to both remote work and relocation. Would you be open to referring me or sharing brief advice on the biometrics team? Thank you! — Fathima Zehra Mohammed"
+        f"and am open to both remote work and relocation. Would you be open to referring me or sharing brief advice on the biometrics team? Thank you! — {sender_name}"
     )
     fallback_note = (
         f"{greeting} I'm a Clinical SAS Programmer (Base SAS, SAS EG, PROC SQL/Macros, CDISC SDTM/ADaM) interested in the "
-        f"{req.job_title} role at {req.company_name}. Open to remote/relocation—would love to connect! — Fathima"
+        f"{req.job_title} role at {req.company_name}. Open to remote/relocation—would love to connect! — {sender_first}"
     )[:280]
 
     gemini_key = os.getenv("GEMINI_API_KEY")
@@ -1304,7 +1338,7 @@ async def generate_custom_referral_message(req: CustomReferralRequest):
         return {"full_message": fallback_full, "connect_note": fallback_note}
 
     prompt = f"""
-    Write two tailored referral outreach messages from Fathima Zehra Mohammed (Clinical SAS Programmer skilled in Base SAS, SAS Enterprise Guide, Altair Analytics Workbench, PROC SQL, SAS Macros, CDISC SDTM/ADaM, and TLF validation; open to Indian hubs, global remote, and international relocation).
+    Write two tailored referral outreach messages from {sender_name} (Clinical SAS Programmer skilled in Base SAS, SAS Enterprise Guide, Altair Analytics Workbench, PROC SQL, SAS Macros, CDISC SDTM/ADaM, and TLF validation; open to Indian hubs, global remote, and international relocation).
     Target Company: {req.company_name}
     Job Title: {req.job_title}
     Recipient Name: {req.person_name or 'Hiring Manager / Biometrics Peer'}
@@ -1335,10 +1369,10 @@ async def generate_custom_referral_message(req: CustomReferralRequest):
 
 
 @app.post("/api/referrals/log")
-async def log_referral_outreach(req: ReferralOutreachLogRequest):
+async def log_referral_outreach(req: ReferralOutreachLogRequest, user=Depends(get_current_user)):
     now_iso = datetime.now(timezone.utc).isoformat()
     row_payload = {
-        "user_id": req.user_id,
+        "user_id": user.id,
         "notification_id": req.notification_id,
         "company_name": req.company_name,
         "job_title": req.job_title,
@@ -1357,7 +1391,7 @@ async def log_referral_outreach(req: ReferralOutreachLogRequest):
 
     if req.notification_id:
         try:
-            n_res = supabase.table("notifications").select("raw_payload").eq("id", req.notification_id).maybe_single().execute()
+            n_res = supabase.table("notifications").select("raw_payload").eq("id", req.notification_id).eq("user_id", user.id).maybe_single().execute()
             payload = (n_res.data or {}).get("raw_payload") or {}
             refs = payload.get("tracked_referrals") or []
             updated = False
@@ -1377,7 +1411,7 @@ async def log_referral_outreach(req: ReferralOutreachLogRequest):
                     "updated_at": now_iso,
                 })
             payload["tracked_referrals"] = refs
-            supabase.table("notifications").update({"raw_payload": payload}).eq("id", req.notification_id).execute()
+            supabase.table("notifications").update({"raw_payload": payload}).eq("id", req.notification_id).eq("user_id", user.id).execute()
         except Exception as exc:
             print(f"[notifications.raw_payload] Update warning: {exc}")
 
@@ -1389,7 +1423,7 @@ async def log_referral_outreach(req: ReferralOutreachLogRequest):
         )
         try:
             supabase.table("notifications").insert({
-                "user_id": req.user_id,
+                "user_id": user.id,
                 "company_name": req.company_name,
                 "job_title": f"Referral Reply: {row_payload['person_name']} ({req.job_title})",
                 "match_score": 100,
@@ -1407,7 +1441,7 @@ async def log_referral_outreach(req: ReferralOutreachLogRequest):
             print(f"[referral-reply-notif] Warning: {exc}")
 
         await _send_referral_reply_email(
-            req.user_id,
+            user.id,
             req.company_name,
             req.job_title,
             row_payload["person_name"],
@@ -1419,7 +1453,8 @@ async def log_referral_outreach(req: ReferralOutreachLogRequest):
 
 
 @app.post("/api/webhooks/referral-reply")
-async def webhook_referral_reply(payload: InboundReplyWebhookPayload):
+async def webhook_referral_reply(payload: InboundReplyWebhookPayload, x_webhook_secret: str | None = Header(default=None)):
+    verify_webhook_secret(x_webhook_secret)
     """Receives forwarded LinkedIn message alerts or recruiter email replies and notifies the user immediately."""
     raw_body = payload.body or payload.text or _clean_html(payload.html)
     content = f"From: {payload.sender}\nSubject: {payload.subject}\nBody: {raw_body}"
@@ -1543,7 +1578,7 @@ async def _generate_company_about_text(
 
 
 @app.post("/api/company/about")
-async def generate_company_about_endpoint(req: CompanyAboutRequest):
+async def generate_company_about_endpoint(req: CompanyAboutRequest, user=Depends(get_current_user)):
     about_text = await _generate_company_about_text(
         req.company_name, req.domain, req.careers_url, req.notes
     )

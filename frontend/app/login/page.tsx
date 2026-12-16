@@ -54,24 +54,26 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
+    <main className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
       <div className="max-w-md w-full bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2.5 bg-indigo-600 text-white rounded-xl">
-            <Briefcase className="w-6 h-6" />
+            <Briefcase className="w-6 h-6" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Career Agent</h1>
-            <p className="text-sm text-slate-500">AI Job Application &amp; Referral Hub</p>
+            <h1 className="text-xl font-bold text-slate-900">Zehra Studio</h1>
+            <p className="text-sm text-slate-600">Get alerted the moment a new SAS job is posted</p>
           </div>
         </div>
 
         <form onSubmit={handleAuth} className="space-y-4">
           {isSignUp && (
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+              <label htmlFor="full-name" className="block text-sm font-medium text-slate-700 mb-1">Full name</label>
               <input
+                id="full-name"
                 type="text"
+                autoComplete="name"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -82,9 +84,11 @@ export default function LoginPage() {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+            <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1">Email address</label>
             <input
+              id="email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -94,20 +98,24 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+            <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1">Password</label>
             <input
+              id="password"
               type="password"
+              autoComplete={isSignUp ? 'new-password' : 'current-password'}
+              aria-describedby="password-hint"
               required
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 6 characters"
               className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
+            <p id="password-hint" className="mt-1 text-xs text-slate-600">At least 6 characters.</p>
           </div>
 
           {message && (
             <div
+              role={message.type === 'error' ? 'alert' : 'status'}
               className={`p-3 rounded-lg text-sm ${
                 message.type === 'error'
                   ? 'bg-red-50 text-red-700 border border-red-200'
@@ -121,9 +129,10 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
+            aria-busy={loading}
             className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-60"
           >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+            {loading && <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
             {isSignUp ? 'Create Account' : 'Sign In'}
           </button>
         </form>
@@ -141,6 +150,6 @@ export default function LoginPage() {
           </button>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
