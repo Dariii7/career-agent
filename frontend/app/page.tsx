@@ -3497,7 +3497,7 @@ export default function CareerAgentDashboard() {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 md:pl-64">
+      <main className="flex-1 md:pl-64 relative z-20 pointer-events-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
           {/* Status Banner */}
           
@@ -3523,7 +3523,7 @@ export default function CareerAgentDashboard() {
             }}
             className="mb-5 rounded-3xl p-5 border border-pink-200/70 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
           >
-            <div className="space-y-1.5 min-w-0">
+            <div className="space-y-2 flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full zs-pastel-btn text-white text-[11px] font-bold shadow-xs">
                   ✨ Zehra&apos;s Biometrics &amp; Clinical SAS Studio
@@ -3543,80 +3543,29 @@ export default function CareerAgentDashboard() {
               </h1>
               <p className="text-xs md:text-sm opacity-80">
                 Tracking <strong>{(targetCompaniesInput || '').split(',').map((s) => s.trim()).filter(Boolean).length}</strong> target CROs across India hubs, global remote &amp; international relocation.
-              </p></div></div>
+              </p>
+  <p className="text-[11px] md:text-xs opacity-85 pt-0.5">
+    Note: Use <strong>Scan All SAS Keywords Now</strong> to pull fresh &amp; past CRO openings, or <strong>+ Paste Custom JD</strong> to tailor a PDF resume directly.
+  </p></div></div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white/80 border border-slate-200/80">
-                {resolvedStudioTheme === 'spiderman' && (
-                  <>
-                    <img
-                      src="/images/theme-spiderman.svg"
-                      alt="Spider-Man"
-                      width={34}
-                      height={40}
-                      style={{ width: 34, height: 40 }}
-                      className="zs-spider-swing object-contain"
-                    />
-                    <span className="text-xs font-extrabold text-rose-600">
-                      Spider-Verse Edition
-                    </span>
-                  </>
-                )}
-                {resolvedStudioTheme === 'christmas_classic' && (
-                  <>
-                    <img
-                      src="/images/realistic-christmas-tree.svg"
-                      alt="Classic Christmas"
-                      width={32}
-                      height={38}
-                      style={{ width: 32, height: 38 }}
-                      className="object-contain"
-                    />
-                    <span className="text-xs font-extrabold">
-                      Classic Pine &amp; Gold
-                    </span>
-                  </>
-                )}
-                {false && resolvedStudioTheme === 'winter' && (
-                  <>
-                    <img
-                      src="/images/theme-christmas-tree.svg"
-                      alt="Christmas Tree"
-                      width={32}
-                      height={38}
-                      style={{ width: 32, height: 38 }}
-                      className="object-contain"
-                    />
-                    <span className="text-xs font-extrabold text-sky-700">
-                      December Snow &amp; Santa
-                    </span>
-                  </>
-                )}
-                {resolvedStudioTheme !== 'spiderman' && resolvedStudioTheme !== 'winter' && (
-                  <>
-                    <span className="w-2.5 h-2.5 rounded-full zs-pastel-btn" />
-                    <span className="text-xs font-bold capitalize text-slate-700">
-                      {resolvedStudioTheme} Edition
-                    </span>
-                  </>
-                )}
-              </div>
-
               <button
                 type="button"
-                onClick={() => setThemeStoreOpen(true)}
-                className="px-3.5 py-2.5 rounded-2xl bg-white/85 border border-slate-200 text-xs font-bold hover:scale-[1.02] transition-all shadow-2xs"
+                onClick={() => {
+                  if (typeof handleScanAllSasKeywords === "function") {
+                    handleScanAllSasKeywords();
+                  } else {
+                    window.dispatchEvent(new CustomEvent("zehra:scan-sas"));
+                  }
+                }}
+                title="Click to run SAS & CRO keyword scan now"
+                className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 hover:bg-emerald-100 transition-colors cursor-pointer"
               >
-                🎨 Theme Store
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleZehraTheme}
-                className="px-3.5 py-2.5 rounded-2xl bg-white/85 border border-pink-200 text-xs font-bold hover:scale-[1.02] transition-all shadow-2xs"
-              >
-                {zehraTheme === 'light' ? '🌙 Dark Theme' : '☀️ Light Theme'}
+                <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping" />
+                <span className="text-xs font-bold">
+                  Run SAS &amp; CRO Scan
+                </span>
               </button>
 
               <button
